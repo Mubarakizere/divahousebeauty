@@ -33,6 +33,7 @@ class ProductController extends Controller
      *       "description": "Product Description",
      *       "express_price": 1000,
      *       "standard_price": 800,
+     *       "display_price": 800,
      *       "formatted_price": "800 RWF",
      *       "formatted_express_price": "1000 RWF",
      *       "image_urls": ["http://example.com/image.jpg"],

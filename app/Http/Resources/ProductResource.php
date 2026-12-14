@@ -21,6 +21,7 @@ class ProductResource extends JsonResource
             'description' => $this->description,
             'express_price' => $this->express_price,
             'standard_price' => $this->standard_price,
+            'display_price' => $this->display_price,
             'formatted_price' => $this->formatted_price,
             'formatted_express_price' => $this->formatted_express_price,
             'image_urls' => $this->image_urls,

@@ -4,17 +4,12 @@
     $firstImage = is_array($images) && !empty($images) ? $images[0] : null;
     
     // Check for active promotion
-    $promotion = $product->promotion()->where('end_time', '>=', now())->first();
+    $promotion = $product->is_on_sale ? $product->promotion : null;
 
-    // Display standard_price only
-    $displayPrice = (float)$product->standard_price > 0 
-        ? (float)$product->standard_price 
-        : 0;
+    $displayPrice = (float) $product->display_price;
 
-    $discountedPrice = $promotion 
-        ? $displayPrice * (1 - $promotion->discount_percentage / 100) 
-        : $displayPrice;
-    $hasDiscount = $promotion && $promotion->discount_percentage > 0;
+    $discountedPrice = (float) ($product->sale_price ?? $displayPrice);
+    $hasDiscount = $product->is_on_sale;
     
     // Check if in wishlist
     $inWishlist = auth()->check() && auth()->user()->wishlists()->where('product_id', $product->id)->exists();
@@ -86,6 +81,7 @@
         </h3>
 
         <div class="flex items-center justify-center gap-3">
+            <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-400">Standard</span>
             @if($hasDiscount)
                 <span class="text-xs text-slate-400 line-through convertible-price" data-price-rwf="{{ $displayPrice }}" data-currency="RWF">Rw {{ number_format($displayPrice) }}</span>
                 <span class="text-sm font-semibold text-[var(--black)] convertible-price" data-price-rwf="{{ $discountedPrice }}" data-currency="RWF">Rw {{ number_format($discountedPrice) }}</span>

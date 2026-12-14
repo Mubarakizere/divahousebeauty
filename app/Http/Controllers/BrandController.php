@@ -33,17 +33,19 @@ class BrandController extends Controller
         if ($q !== '')                 $productsQuery->search($q);
         if (!empty($catIds))           $productsQuery->whereIn('category_id', $catIds);
 
+        $displayPriceSql = 'CASE WHEN shipping_type IN (\'both\', \'standard_only\') AND standard_price > 0 THEN standard_price ELSE express_price END';
+
         if ($minPrice !== null && $maxPrice !== null && $minPrice <= $maxPrice) {
-            $productsQuery->whereBetween('express_price', [$minPrice, $maxPrice]);
+            $productsQuery->whereRaw("{$displayPriceSql} BETWEEN ? AND ?", [$minPrice, $maxPrice]);
         } elseif ($minPrice !== null) {
-            $productsQuery->where('express_price', '>=', $minPrice);
+            $productsQuery->whereRaw("{$displayPriceSql} >= ?", [$minPrice]);
         } elseif ($maxPrice !== null) {
-            $productsQuery->where('express_price', '<=', $maxPrice);
+            $productsQuery->whereRaw("{$displayPriceSql} <= ?", [$maxPrice]);
         }
 
         switch ($sortby) {
-            case 'price_asc':  $productsQuery->orderBy('express_price', 'asc'); break;
-            case 'price_desc': $productsQuery->orderBy('express_price', 'desc'); break;
+            case 'price_asc':  $productsQuery->orderByRaw("{$displayPriceSql} ASC"); break;
+            case 'price_desc': $productsQuery->orderByRaw("{$displayPriceSql} DESC"); break;
             case 'name':       $productsQuery->orderBy('name', 'asc');   break;
             default:           $productsQuery->orderBy('created_at', 'desc'); // newest
         }

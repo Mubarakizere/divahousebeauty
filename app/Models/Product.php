@@ -35,6 +35,7 @@ class Product extends Model
     ];
 
     protected $appends = [
+        'display_price',
         'formatted_price',
         'formatted_express_price',
         'formatted_standard_price',
@@ -196,11 +197,26 @@ class Product extends Model
     // ── Pricing / Promotion ──────────────────────────────────────────
     
     /**
-     * Backward compatibility: 'price' now returns standard_price
+     * The single price shown in the catalog: standard when available,
+     * otherwise the express price for express-only products.
+     */
+    public function getDisplayPriceAttribute(): float
+    {
+        $standardPrice = $this->has_standard
+            ? (float) ($this->standard_price ?? 0)
+            : 0;
+
+        return $standardPrice > 0
+            ? $standardPrice
+            : (float) ($this->express_price ?? 0);
+    }
+
+    /**
+     * Backward compatibility: 'price' follows the catalog display price.
      */
     public function getPriceAttribute(): float
     {
-        return (float) ($this->standard_price ?? 0);
+        return $this->display_price;
     }
 
     /**
@@ -221,8 +237,8 @@ class Product extends Model
 
     public function getFormattedPriceAttribute(): string
     {
-        // RWF generally shown without decimals - returns standard price
-        return number_format((float) ($this->standard_price ?? 0), 0) . ' RWF';
+        // RWF generally shown without decimals.
+        return number_format($this->display_price, 0) . ' RWF';
     }
 
     public function getFormattedExpressPriceAttribute(): string
@@ -266,7 +282,7 @@ class Product extends Model
         if (!$this->is_on_sale) return null;
 
         $discount = (float) ($this->promotion->discount_percentage ?? 0);
-        return round(((float) $this->standard_price) * (1 - $discount / 100), 0);
+        return round($this->display_price * (1 - $discount / 100), 0);
     }
 
     public function getInStockAttribute(): bool

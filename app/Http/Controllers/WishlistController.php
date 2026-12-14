@@ -126,12 +126,16 @@ class WishlistController extends Controller
             return redirect()->back()->with('error', 'Product not found');
         }
 
+        $shippingType = $product->has_standard ? 'standard' : 'express';
+        $basePrice = $product->getEffectivePrice($shippingType);
+
         // Add to cart (reusing existing cart logic)
         $cart = new \App\Models\Cart;
         $cart->users_id = $user->id;
         $cart->product_id = $product->id;
         $cart->product_title = $product->name;
-        $cart->price = $product->is_on_sale ? $product->sale_price : $product->price;
+        $cart->price = $product->is_on_sale ? $product->sale_price : $basePrice;
+        $cart->shipping_type = $shippingType;
         $cart->quantity = 1;
         $cart->image = json_encode($product->images);
         $cart->save();

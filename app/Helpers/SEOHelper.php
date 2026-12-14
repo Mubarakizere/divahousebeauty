@@ -21,7 +21,7 @@ class SEOHelper
         $description = substr($description, 0, 155);
         
         $image = $product->first_image_url;
-        $price = $product->is_on_sale ? $product->sale_price : $product->price;
+        $price = $product->is_on_sale ? $product->sale_price : $product->display_price;
         
         return [
             'title' => $title,
@@ -59,7 +59,7 @@ class SEOHelper
      */
     public static function productSchema($product)
     {
-        $price = $product->is_on_sale ? $product->sale_price : $product->price;
+        $price = $product->is_on_sale ? $product->sale_price : $product->display_price;
         
         $schema = [
             '@context' => 'https://schema.org/',

@@ -60,22 +60,25 @@ class CategoryController extends Controller
             $productsQuery->where('stock', '>', 0);
         }
 
+        // Filter against the same standard-first price shown in the catalog.
+        $displayPriceSql = 'CASE WHEN shipping_type IN (\'both\', \'standard_only\') AND standard_price > 0 THEN standard_price ELSE express_price END';
+
         // price range
         if ($minPrice !== null && $maxPrice !== null && $minPrice <= $maxPrice) {
-            $productsQuery->whereBetween('standard_price', [$minPrice, $maxPrice]);
+            $productsQuery->whereRaw("{$displayPriceSql} BETWEEN ? AND ?", [$minPrice, $maxPrice]);
         } elseif ($minPrice !== null) {
-            $productsQuery->where('standard_price', '>=', $minPrice);
+            $productsQuery->whereRaw("{$displayPriceSql} >= ?", [$minPrice]);
         } elseif ($maxPrice !== null) {
-            $productsQuery->where('standard_price', '<=', $maxPrice);
+            $productsQuery->whereRaw("{$displayPriceSql} <= ?", [$maxPrice]);
         }
 
         // sorting
         switch ($sortby) {
             case 'price_asc':  
-                $productsQuery->orderBy('standard_price', 'asc'); 
+                $productsQuery->orderByRaw("{$displayPriceSql} ASC");
                 break;
             case 'price_desc': 
-                $productsQuery->orderBy('standard_price', 'desc'); 
+                $productsQuery->orderByRaw("{$displayPriceSql} DESC");
                 break;
             case 'name':       
                 $productsQuery->orderBy('name', 'asc');   

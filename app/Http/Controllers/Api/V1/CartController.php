@@ -51,7 +51,7 @@ class CartController extends Controller
      *
      * @bodyParam product_id int required The ID of the product. Example: 1
      * @bodyParam quantity int required The quantity to add. Example: 1
-     * @bodyParam shipping_type string The shipping type (express or standard). Example: express
+     * @bodyParam shipping_type string The shipping type (express or standard). Defaults to standard when available. Example: standard
      *
      * @response 200 {
      *   "message": "Item added to cart",
@@ -63,19 +63,29 @@ class CartController extends Controller
         $request->validate([
             'product_id' => 'required|exists:products,id',
             'quantity' => 'required|integer|min:1',
-            'shipping_type' => 'nullable|string'
+            'shipping_type' => 'nullable|in:express,standard'
         ]);
 
         $product = Product::findOrFail($request->product_id);
         $user = $request->user();
 
+        $shippingType = $request->input('shipping_type') ?: ($product->has_standard ? 'standard' : 'express');
+        if ($shippingType === 'express' && !$product->has_express) {
+            $shippingType = 'standard';
+        } elseif ($shippingType === 'standard' && !$product->has_standard) {
+            $shippingType = 'express';
+        }
+        $price = $product->getEffectivePrice($shippingType);
+
         // Check if already in cart
         $cartItem = Cart::where('users_id', $user->id)
             ->where('product_id', $product->id)
+            ->where('shipping_type', $shippingType)
             ->first();
 
         if ($cartItem) {
             $cartItem->quantity += $request->quantity;
+            $cartItem->price = $price;
             $cartItem->save();
         } else {
             $cartItem = Cart::create([
@@ -83,8 +93,8 @@ class CartController extends Controller
                 'product_id' => $product->id,
                 'product_title' => $product->name,
                 'quantity' => $request->quantity,
-                'price' => $product->express_price ?? 0,
-                'shipping_type' => $request->shipping_type ?? 'express',
+                'price' => $price,
+                'shipping_type' => $shippingType,
                 'image' => $product->first_image_url
             ]);
         }

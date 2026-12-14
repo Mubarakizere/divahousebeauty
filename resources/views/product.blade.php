@@ -32,7 +32,7 @@
     // Pricing
     $isOnSale  = (bool) ($product->is_on_sale ?? false);
     $inStock   = (bool) ($product->in_stock ?? true);
-    $basePrice = (float) ($product->price ?? 0);
+    $basePrice = (float) ($product->display_price ?? 0);
     $salePrice = $product->sale_price ?? $basePrice;
 
     // JSON-LD images
@@ -515,8 +515,8 @@
                     <div class="text-sm font-serif text-[var(--black)] group-hover:text-[var(--gold)] transition-colors line-clamp-2 leading-snug">
                       {{ $related->name }}
                     </div>
-                    <div class="text-xs text-slate-500 mt-1 convertible-price" data-price-rwf="{{ $related->price ?? 0 }}" data-currency="RWF">
-                      Rw {{ number_format($related->price ?? 0) }}
+                    <div class="text-xs text-slate-500 mt-1 convertible-price" data-price-rwf="{{ $related->display_price ?? 0 }}" data-currency="RWF">
+                      Rw {{ number_format($related->display_price ?? 0) }}
                     </div>
                   </div>
                 </a>

@@ -132,11 +132,12 @@
                     </h3>
 
                     <div class="flex items-center justify-center gap-2">
+                        <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-400">Standard</span>
                         @if($product->is_on_sale)
-                            <span class="text-xs text-slate-400 line-through font-serif">Rw {{ number_format($product->price) }}</span>
+                            <span class="text-xs text-slate-400 line-through font-serif">Rw {{ number_format($product->display_price) }}</span>
                             <span class="text-sm font-medium text-rose-700 font-serif">Rw {{ number_format($product->sale_price) }}</span>
                         @else
-                            <span class="text-sm font-medium text-[var(--black)] font-serif">Rw {{ number_format($product->price) }}</span>
+                            <span class="text-sm font-medium text-[var(--black)] font-serif">Rw {{ number_format($product->display_price) }}</span>
                         @endif
                     </div>
                 </div>

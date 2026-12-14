@@ -74,10 +74,10 @@ class ProductController extends Controller
                 $query->orderBy('name', 'desc');
                 break;
             case 'price_asc':
-                $query->orderBy('standard_price', 'asc');
+                $query->orderByRaw("CASE WHEN shipping_type IN ('both', 'standard_only') AND standard_price > 0 THEN standard_price ELSE express_price END ASC");
                 break;
             case 'price_desc':
-                $query->orderBy('standard_price', 'desc');
+                $query->orderByRaw("CASE WHEN shipping_type IN ('both', 'standard_only') AND standard_price > 0 THEN standard_price ELSE express_price END DESC");
                 break;
             case 'stock_asc':
                 $query->orderBy('stock', 'asc');
