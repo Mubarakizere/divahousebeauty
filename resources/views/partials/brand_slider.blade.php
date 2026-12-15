@@ -147,7 +147,6 @@
 
                 <div class="mt-2 flex items-end justify-between">
                   <div>
-                    <div class="text-[9px] font-semibold uppercase tracking-wider text-slate-400">Standard</div>
                     <div class="text-base font-bold text-slate-900 convertible-price" data-price-rwf="{{ $price }}" data-currency="RWF">RWF {{ number_format($price, 0) }}</div>
                   </div>
                   <a href="{{ route('product', $slugOrId) }}"

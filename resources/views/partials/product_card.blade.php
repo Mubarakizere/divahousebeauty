@@ -81,7 +81,6 @@
         </h3>
 
         <div class="flex items-center justify-center gap-3">
-            <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-400">Standard</span>
             @if($hasDiscount)
                 <span class="text-xs text-slate-400 line-through convertible-price" data-price-rwf="{{ $displayPrice }}" data-currency="RWF">Rw {{ number_format($displayPrice) }}</span>
                 <span class="text-sm font-semibold text-[var(--black)] convertible-price" data-price-rwf="{{ $discountedPrice }}" data-currency="RWF">Rw {{ number_format($discountedPrice) }}</span>
