@@ -13,89 +13,33 @@
      class="space-y-6 pb-8">
 
     {{-- Top Header --}}
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white border border-stone-200/90 rounded-xl px-5 py-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-stone-200/90 rounded-xl px-5 py-4">
         <div>
-            <div class="flex items-center gap-2.5">
-                <h1 class="text-lg sm:text-xl font-display font-bold text-[#111315] tracking-tight">Company Wallet &amp; Withdraw</h1>
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#111315] text-[#C5A059]">
-                    Weflexfy Disbursement API
-                </span>
-            </div>
-            <p class="text-xs text-stone-500 mt-0.5">Transfer funds from your approved Weflexfy company wallet to Rwanda MoMo or bank accounts.</p>
+            <h1 class="text-lg sm:text-xl font-display font-bold text-[#111315] tracking-tight">Company Wallet &amp; Withdraw</h1>
+            <p class="text-xs text-stone-500 mt-0.5">Transfer funds from your company wallet to Rwanda MoMo or bank accounts.</p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-            <button type="button"
-                    @click="setupOpen = !setupOpen"
-                    class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 transition-colors">
-                <i class="fas fa-key text-[11px] text-[#C5A059]"></i>
-                <span>API &amp; Webhook Setup</span>
-            </button>
+        <div class="flex items-center gap-2">
             <button type="button"
                     @click="refreshBalance()"
-                    :disabled="refreshing"
-                    class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#111315] hover:bg-zinc-800 disabled:opacity-60 text-white text-xs font-medium transition-colors">
+                    :disabled="refreshing || {{ $hasCompanyKey ? 'false' : 'true' }}"
+                    class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#111315] hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-medium transition-colors">
                 <i class="fas fa-rotate text-[11px] text-[#C5A059]" :class="refreshing ? 'fa-spin' : ''"></i>
                 <span x-text="refreshing ? 'Refreshing...' : 'Refresh Balance'"></span>
             </button>
         </div>
     </div>
 
-    {{-- Collapsible Company Integration Status --}}
-    <div x-show="setupOpen" x-cloak x-transition class="bg-white border border-stone-200/90 rounded-xl p-5 space-y-4">
-        <div class="flex items-center justify-between">
-            <h2 class="text-sm font-display font-bold text-[#111315]">Weflexfy Company Integration Checklist</h2>
-            <button type="button" @click="setupOpen = false" class="text-stone-400 hover:text-stone-600 text-xs">
-                <i class="fas fa-times"></i>
-            </button>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-            <div class="p-3.5 rounded-lg border border-stone-200 bg-[#F7F7F5]/60">
-                <div class="text-[11px] text-stone-500">WEFLEXFY_COMPANY_ACCESS_KEY</div>
-                <div class="mt-1 font-semibold {{ $hasCompanyKey ? 'text-emerald-700' : 'text-rose-600' }}">
-                    <i class="fas {{ $hasCompanyKey ? 'fa-circle-check' : 'fa-circle-xmark' }} mr-1"></i>
-                    {{ $hasCompanyKey ? 'Configured on server' : 'Missing in .env' }}
-                </div>
-            </div>
-
-            <div class="p-3.5 rounded-lg border border-stone-200 bg-[#F7F7F5]/60">
-                <div class="text-[11px] text-stone-500">WEFLEXFY_COMPANY_SECRET_KEY</div>
-                <div class="mt-1 font-semibold {{ $hasCompanySecret ? 'text-emerald-700' : 'text-rose-600' }}">
-                    <i class="fas {{ $hasCompanySecret ? 'fa-circle-check' : 'fa-circle-xmark' }} mr-1"></i>
-                    {{ $hasCompanySecret ? 'Configured (HS256 verified)' : 'Missing in .env' }}
-                </div>
-            </div>
-
-            <div class="p-3.5 rounded-lg border border-stone-200 bg-[#F7F7F5]/60">
-                <div class="text-[11px] text-stone-500">Company Webhook URL (Weflexfy Dashboard)</div>
-                <div class="mt-1 flex items-center gap-2">
-                    <code class="font-mono text-[11px] text-[#111315] truncate flex-1">{{ route('webhooks.weflexfy.withdrawal') }}</code>
-                    <button type="button"
-                            onclick="navigator.clipboard?.writeText(@js(route('webhooks.weflexfy.withdrawal')))"
-                            class="text-[#9A7838] hover:text-[#111315] text-[11px] font-semibold shrink-0">
-                        Copy
-                    </button>
-                </div>
-            </div>
-        </div>
-        <p class="text-[11px] text-stone-500">
-            Generate company keys inside Weflexfy Dashboard under <strong>Companies &rarr; Integration</strong> (app payment keys do not authorize wallet withdrawals). Both <code>/webhooks/weflexfy</code> and <code>/webhooks/weflexfy/withdrawal</code> verify signed HS256 withdrawal JWT envelopes cleanly.
-        </p>
-    </div>
-
     {{-- Alerts & Validation Errors --}}
     @if(!$hasCompanyKey)
-        <div class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-            <i class="fas fa-triangle-exclamation text-amber-600 mt-0.5"></i>
-            <div>
-                <strong>Company keys not configured:</strong> Set <code>WEFLEXFY_COMPANY_ACCESS_KEY</code> and <code>WEFLEXFY_COMPANY_SECRET_KEY</code> in your server environment to check live wallet balance and send withdrawals.
-            </div>
+        <div class="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            <i class="fas fa-circle-info text-amber-600"></i>
+            <span>Wallet disbursements are temporarily disabled until server payout credentials are enabled.</span>
         </div>
     @elseif($walletError)
         <div class="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
             <i class="fas fa-circle-exclamation text-rose-600 mt-0.5"></i>
-            <div><strong>Weflexfy Balance Notice:</strong> {{ $walletError }}</div>
+            <div><strong>Balance Notice:</strong> {{ $walletError }}</div>
         </div>
     @endif
 
@@ -566,7 +510,6 @@ function withdrawStudio(cfg) {
         recipient: @json(old('phone_number', '')),
         amount: {{ (int) old('amount', 5000) }},
 
-        setupOpen: {{ !$hasCompanyKey ? 'true' : 'false' }},
         refreshing: false,
         refreshError: '',
         confirmModal: false,

@@ -19,8 +19,7 @@ class WithdrawController extends Controller
         $search = trim((string) $request->input('search'));
         $statusFilter = (string) $request->input('status');
 
-        $hasCompanyKey    = $weflexfy->hasCompanyAccessKey();
-        $hasCompanySecret = $weflexfy->hasCompanySecretKey();
+        $hasCompanyKey = $weflexfy->hasCompanyAccessKey();
 
         $wallet = null;
         $walletError = null;
@@ -67,7 +66,6 @@ class WithdrawController extends Controller
             'wallet',
             'walletError',
             'hasCompanyKey',
-            'hasCompanySecret',
             'stats',
             'withdrawals',
             'mobileProviders',

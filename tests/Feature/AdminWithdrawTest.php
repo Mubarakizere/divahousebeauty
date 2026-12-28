@@ -87,7 +87,10 @@ class AdminWithdrawTest extends TestCase
             ->assertOk()
             ->assertSee('25,000')
             ->assertSee('100')
-            ->assertSee('Company Wallet');
+            ->assertSee('Company Wallet')
+            ->assertDontSee('WEFLEXFY_COMPANY_ACCESS_KEY')
+            ->assertDontSee('WEFLEXFY_COMPANY_SECRET_KEY')
+            ->assertDontSee('Company Integration Checklist');
 
         $this->actingAs($admin)
             ->getJson(route('admin.withdraw.balance'))
