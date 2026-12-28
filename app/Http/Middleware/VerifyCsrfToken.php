@@ -14,6 +14,7 @@ class VerifyCsrfToken extends Middleware
     protected $except = [
         'payment/webhook',
         'webhooks/weflexfy',
+        'webhooks/weflexfy/withdrawal',
         'api/v1/payment/webhook',
     ];
 }

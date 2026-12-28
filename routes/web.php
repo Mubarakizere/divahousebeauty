@@ -185,8 +185,9 @@ Route::group(['prefix' => 'payment'], function () {
 // IMPORTANT: Webhook endpoint (must be accessible without CSRF protection)
 Route::post('/payment/webhook', [PaymentController::class, 'handleWebhook'])->name('payment.webhook');
 
-// Weflexfy Payment Gateway Webhook
+// Weflexfy Payment & Withdrawal Webhooks
 Route::post('/webhooks/weflexfy', [App\Http\Controllers\WeflexfyWebhookController::class, 'handle'])->name('webhooks.weflexfy');
+Route::post('/webhooks/weflexfy/withdrawal', [App\Http\Controllers\WeflexfyWebhookController::class, 'handle'])->name('webhooks.weflexfy.withdrawal');
 
 
 // =========================
@@ -384,6 +385,12 @@ Route::middleware(['auth', 'admin'])
         Route::put('/orders/{order}/shipping-paid', [AdminOrderController::class, 'markShippingPaid'])->name('admin.orders.markShippingPaid');
         Route::post('/orders/{order}/notes', [AdminOrderController::class, 'addNote'])->name('admin.orders.addNote');
         Route::delete('/orders/{order}', [AdminOrderController::class, 'destroy'])->name('admin.orders.destroy');
+
+        // Admin Wallet & Withdrawals
+        Route::get('/withdraw', [\App\Http\Controllers\Admin\WithdrawController::class, 'index'])->name('admin.withdraw.index');
+        Route::get('/withdraw/balance', [\App\Http\Controllers\Admin\WithdrawController::class, 'balance'])->name('admin.withdraw.balance');
+        Route::post('/withdraw', [\App\Http\Controllers\Admin\WithdrawController::class, 'store'])->name('admin.withdraw.store');
+        Route::post('/withdraw/{withdrawal}/retry', [\App\Http\Controllers\Admin\WithdrawController::class, 'retry'])->name('admin.withdraw.retry');
 
         // Admin Dashboard API & Analytics Routes (for admin panel charts & command bar)
         Route::prefix('api')->group(function () {

@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Payment;
 use App\Models\PaymentTransfer;
 use App\Models\Order;
+use App\Models\WalletWithdrawal;
 use App\Services\WeflexfyService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
 class WeflexfyWebhookController extends Controller
@@ -24,6 +26,25 @@ class WeflexfyWebhookController extends Controller
     public function handle(Request $request)
     {
         try {
+            // Handle Weflexfy company wallet withdrawal webhooks strictly (HS256 + company secret)
+            if ($request->input('requestType') === 'withdrawal') {
+                $token = $request->input('token');
+                if (!is_string($token) || trim($token) === '') {
+                    return response()->json(['error' => 'Missing withdrawal token'], 400);
+                }
+
+                $claims = $this->weflexfy->verifyWithdrawalWebhookToken($token);
+
+                \Log::info('Weflexfy withdrawal webhook verified', [
+                    'disbursementRef' => $claims['disbursementRef'],
+                    'status' => $claims['status'],
+                ]);
+
+                $this->handleWithdrawalUpdate($claims);
+
+                return response()->json(['status' => 'success'], 200);
+            }
+
             // Extract token from body, query parameter, or Authorization header
             $token = $request->input('token') 
                 ?? $request->query('token') 
@@ -245,5 +266,41 @@ class WeflexfyWebhookController extends Controller
         ]);
 
         \Log::info('Order payment failed', ['order_id' => $order->id]);
+    }
+
+    /**
+     * Persist verified withdrawal outcome atomically and idempotently by disbursementRef.
+     */
+    private function handleWithdrawalUpdate(array $claims): void
+    {
+        WalletWithdrawal::ensureTable();
+
+        $disbursementRef = $claims['disbursementRef'];
+        $finalStatus = $claims['status'];
+
+        DB::transaction(function () use ($disbursementRef, $finalStatus, $claims) {
+            $withdrawal = WalletWithdrawal::where('disbursement_ref', $disbursementRef)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$withdrawal) {
+                \Log::warning('Withdrawal record not found for verified webhook', [
+                    'disbursementRef' => $disbursementRef,
+                    'status' => $finalStatus,
+                ]);
+                return;
+            }
+
+            // Deduplicate idempotently: once settled, ignore replay deliveries
+            if ($withdrawal->settled_at !== null && in_array($withdrawal->status, ['SUCCESS', 'FAILED'], true)) {
+                return;
+            }
+
+            $withdrawal->update([
+                'status'          => $finalStatus,
+                'webhook_payload' => $claims,
+                'settled_at'      => now(),
+            ]);
+        });
     }
 }

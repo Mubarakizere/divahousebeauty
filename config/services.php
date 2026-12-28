@@ -46,10 +46,13 @@ return [
     'api_key' => env('BREVO_API_KEY'),
 ],
     'weflexfy' => [
+        'api_url' => env('WEFLEXFY_API_URL', 'https://api.weflexfy.com'),
         'access_key' => env('WEFLEXFY_ACCESS_KEY'),
         'secret_key' => env('WEFLEXFY_SECRET_KEY'),
         'business_number' => env('WEFLEXFY_BUSINESS_NUMBER'),
         'recipient_number' => env('WEFLEXFY_BUSINESS_NUMBER'),
+        'company_access_key' => env('WEFLEXFY_COMPANY_ACCESS_KEY'),
+        'company_secret_key' => env('WEFLEXFY_COMPANY_SECRET_KEY'),
     ],
 
 'google_maps' => [

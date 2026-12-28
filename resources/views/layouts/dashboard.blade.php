@@ -113,6 +113,17 @@
                 ],
             ],
             [
+                'heading' => 'Finance & Payouts',
+                'items' => [
+                    [
+                        'label' => 'Wallet Withdraw',
+                        'icon' => 'fa-wallet',
+                        'url' => route('admin.withdraw.index'),
+                        'active' => request()->routeIs('admin.withdraw.*'),
+                    ],
+                ],
+            ],
+            [
                 'heading' => 'Catalog & Inventory',
                 'items' => [
                     [
