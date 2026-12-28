@@ -364,28 +364,22 @@ Route::middleware(['auth', 'admin'])
         Route::put('/orders/{order}/shipping', [AdminOrderController::class, 'updateShippingCost'])->name('admin.orders.updateShipping');
         Route::delete('/orders/{order}', [AdminOrderController::class, 'destroy'])->name('admin.orders.destroy');
 
-        // Admin Dashboard API Routes (for admin panel charts)
+        // Admin Dashboard API & Analytics Routes (for admin panel charts & command bar)
         Route::prefix('api')->group(function () {
-            Route::get('/monthly-revenue', [DashboardController::class, 'getMonthlyRevenue'])->name('admin.api.monthly-revenue');
-            Route::get('/order-status-distribution', [DashboardController::class, 'getOrderStatusDistribution'])->name('admin.api.order-status');
-            Route::get('/top-products/{limit?}', [DashboardController::class, 'getTopProducts'])->name('admin.api.top-products');
+            Route::get('/analytics', [\App\Http\Controllers\Admin\DashboardController::class, 'analytics'])->name('admin.api.analytics');
+            Route::get('/quick-search', [\App\Http\Controllers\Admin\DashboardController::class, 'quickSearch'])->name('admin.api.quick-search');
+            Route::get('/monthly-revenue', [\App\Http\Controllers\Admin\DashboardController::class, 'getMonthlyRevenue'])->name('admin.api.monthly-revenue');
+            Route::get('/order-status-distribution', [\App\Http\Controllers\Admin\DashboardController::class, 'getOrderStatusDistribution'])->name('admin.api.order-status');
+            Route::get('/top-products/{limit?}', [\App\Http\Controllers\Admin\DashboardController::class, 'getTopProducts'])->name('admin.api.top-products');
 
             Route::get('/customers-overview', function () {
                 if (!auth()->user() || auth()->user()->role !== 'admin') {
                     abort(403);
                 }
 
-                $totalCustomers = \App\Models\User::whereHas('roles', function ($query) {
-                    $query->where('name', 'customer');
-                })->count();
-
-                $newCustomersToday = \App\Models\User::whereHas('roles', function ($query) {
-                    $query->where('name', 'customer');
-                })->whereDate('created_at', today())->count();
-
-                $activeCustomers = \App\Models\User::whereHas('roles', function ($query) {
-                    $query->where('name', 'customer');
-                })->whereHas('orders')->count();
+                $totalCustomers = \App\Models\User::where('role', 'customer')->count();
+                $newCustomersToday = \App\Models\User::where('role', 'customer')->whereDate('created_at', today())->count();
+                $activeCustomers = \App\Models\User::where('role', 'customer')->whereHas('orders')->count();
 
                 return response()->json([
                     'total_customers'  => $totalCustomers,
@@ -394,6 +388,9 @@ Route::middleware(['auth', 'admin'])
                 ]);
             })->name('admin.api.customers-overview');
         });
+
+        Route::get('/analytics/export', [\App\Http\Controllers\Admin\DashboardController::class, 'exportCsv'])->name('admin.analytics.export');
+        Route::post('/analytics/setup', [\App\Http\Controllers\Admin\DashboardController::class, 'setupVisitorTracking'])->name('admin.analytics.setup');
 
         // Admin Reviews
         Route::get('/reviews', [\App\Http\Controllers\Admin\ReviewController::class, 'index'])->name('admin.reviews.index');
