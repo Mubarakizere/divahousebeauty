@@ -340,13 +340,10 @@ Route::middleware(['auth', 'admin'])
         Route::resource('banners', \App\Http\Controllers\Admin\BannerController::class)
             ->except(['show'])
             ->names('admin.banners');
-        
-        // Admin Reviews  
-        Route::resource('reviews', \App\Http\Controllers\Admin\ReviewController::class)
-            ->only(['index', 'update', 'destroy'])
-            ->names('admin.reviews');
 
         // Admin User Management
+        Route::get('/users/export', [\App\Http\Controllers\Admin\UserController::class, 'exportCsv'])->name('admin.users.export');
+        Route::post('/users/bulk', [\App\Http\Controllers\Admin\UserController::class, 'bulkAction'])->name('admin.users.bulk');
         Route::resource('users', \App\Http\Controllers\Admin\UserController::class)
             ->names('admin.users');
 
@@ -399,6 +396,7 @@ Route::middleware(['auth', 'admin'])
 
         // Admin Reviews
         Route::get('/reviews', [\App\Http\Controllers\Admin\ReviewController::class, 'index'])->name('admin.reviews.index');
+        Route::post('/reviews/bulk', [\App\Http\Controllers\Admin\ReviewController::class, 'bulkAction'])->name('admin.reviews.bulk');
         Route::post('/reviews/{review}/approve', [\App\Http\Controllers\Admin\ReviewController::class, 'approve'])->name('admin.reviews.approve');
         Route::post('/reviews/{review}/reject', [\App\Http\Controllers\Admin\ReviewController::class, 'reject'])->name('admin.reviews.reject');
         Route::delete('/reviews/{review}', [\App\Http\Controllers\Admin\ReviewController::class, 'destroy'])->name('admin.reviews.destroy');

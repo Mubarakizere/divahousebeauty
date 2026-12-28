@@ -1,86 +1,52 @@
 <!-- Delete Review Modal -->
-<div x-data="{ 
-    showDeleteModal: false, 
-    reviewId: null, 
-    reviewUser: null 
-}" 
+<div x-data="{
+    showDeleteModal: false,
+    reviewId: null,
+    reviewUser: null
+}"
 @open-delete-review-modal.window="
-    showDeleteModal = true; 
+    showDeleteModal = true;
     reviewId = $event.detail.reviewId;
     reviewUser = $event.detail.reviewUser;
-">
-    <!-- Modal Overlay -->
-    <div x-show="showDeleteModal" 
+"
+@keydown.window.escape="showDeleteModal = false">
+    <div x-show="showDeleteModal"
          x-cloak
-         class="fixed inset-0 z-50 overflow-y-auto" 
-         aria-labelledby="modal-title" 
-         role="dialog" 
-         aria-modal="true">
-        
-        <!-- Background overlay -->
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" 
-             @click="showDeleteModal = false"
-             x-show="showDeleteModal"
-             x-transition:enter="ease-out duration-300"
-             x-transition:enter-start="opacity-0"
-             x-transition:enter-end="opacity-100"
-             x-transition:leave="ease-in duration-200"
-             x-transition:leave-start="opacity-100"
-             x-transition:leave-end="opacity-0"
-        ></div>
+         class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4"
+         role="dialog"
+         aria-modal="true"
+         @click.self="showDeleteModal = false">
+        <div x-show="showDeleteModal"
+             class="bg-white rounded-2xl shadow-2xl w-full max-w-sm border border-stone-200 p-6">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                    <i class="fas fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-display font-bold text-[#111315]">Delete Review</h3>
+                    <p class="text-xs text-stone-500">Permanent action</p>
+                </div>
+            </div>
 
-        <!-- Modal Content -->
-        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-            <div x-show="showDeleteModal"
-                 x-transition:enter="ease-out duration-300"
-                 x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                 x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                 x-transition:leave="ease-in duration-200"
-                 x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                 x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                 class="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg">
-                
-                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
-                    <div class="sm:flex sm:items-start">
-                        <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
-                            <i class="fas fa-exclamation-triangle text-red-600"></i>
-                        </div>
-                        <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
-                            <h3 class="text-lg font-semibold leading-6 text-gray-900" id="modal-title">
-                                Delete Review
-                            </h3>
-                            <div class="mt-2">
-                                <p class="text-sm text-gray-500">
-                                    Are you sure you want to delete the review by <strong class="text-gray-900" x-text="reviewUser"></strong>? This action cannot be undone.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
-                    <form :action="`{{ url('/admin/reviews') }}/${reviewId}`" method="POST" class="w-full sm:w-auto">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" 
-                                class="inline-flex w-full justify-center rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:ml-3 sm:w-auto">
-                            <i class="fas fa-trash mr-2"></i>
-                            Yes, Delete Review
-                        </button>
-                    </form>
-                    <button type="button" 
-                            @click="showDeleteModal = false"
-                            class="mt-3 inline-flex w-full justify-center rounded-md bg-white px-4 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 sm:mt-0 sm:w-auto">
-                        Cancel
+            <p class="text-xs text-stone-600 leading-relaxed">
+                Are you sure you want to permanently delete the review by <strong class="text-[#111315]" x-text="reviewUser"></strong>?
+            </p>
+
+            <div class="mt-5 flex justify-end gap-2">
+                <button type="button"
+                        @click="showDeleteModal = false"
+                        class="px-4 py-2 rounded-lg border border-stone-200 text-xs font-medium text-stone-700 hover:bg-stone-50">
+                    Cancel
+                </button>
+                <form :action="`{{ url('/admin/reviews') }}/${reviewId}`" method="POST">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit"
+                            class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">
+                        Delete Review
                     </button>
-                </div>
+                </form>
             </div>
         </div>
     </div>
 </div>
-
-<style>
-[x-cloak] {
-    display: none !important;
-}
-</style>
