@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Coupon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class CouponController extends Controller
@@ -14,20 +15,23 @@ class CouponController extends Controller
      */
     public function index(Request $request)
     {
+        Coupon::ensureSchema();
+
         $search = trim((string) $request->input('search'));
         $status = (string) $request->input('status');
         $type   = (string) $request->input('type');
         $sort   = (string) $request->input('sort', 'latest');
         $now    = now();
 
-        $all = Coupon::withCount('usages')->get([
-            'id',
-            'is_active',
-            'starts_at',
-            'expires_at',
-            'usage_limit',
-            'times_used',
-        ]);
+        $canCountUsages = Coupon::hasUsageTracking();
+        $hasStartsAt    = Schema::hasColumn('coupons', 'starts_at');
+        $hasExpiresAt   = Schema::hasColumn('coupons', 'expires_at');
+        $hasTimesUsed   = Schema::hasColumn('coupons', 'times_used');
+        $hasDescription = Schema::hasColumn('coupons', 'description');
+
+        $all = Coupon::query()
+            ->when($canCountUsages, fn ($q) => $q->withCount('usages'))
+            ->get();
 
         $stats = [
             'total' => $all->count(),
@@ -44,23 +48,30 @@ class CouponController extends Controller
             'redemptions' => $all->sum(fn ($c) => max((int) ($c->usages_count ?? 0), (int) ($c->times_used ?? 0))),
         ];
 
-        $query = Coupon::withCount('usages')
-            ->when($search !== '', function ($q) use ($search) {
-                $q->where(function ($sub) use ($search) {
-                    $sub->where('code', 'like', '%' . $search . '%')
-                        ->orWhere('description', 'like', '%' . $search . '%');
+        $query = Coupon::query()
+            ->when($canCountUsages, fn ($q) => $q->withCount('usages'))
+            ->when($search !== '', function ($q) use ($search, $hasDescription) {
+                $q->where(function ($sub) use ($search, $hasDescription) {
+                    $sub->where('code', 'like', '%' . $search . '%');
+                    if ($hasDescription) {
+                        $sub->orWhere('description', 'like', '%' . $search . '%');
+                    }
                 });
             })
             ->when(in_array($type, ['percentage', 'fixed', 'free_shipping'], true), function ($q) use ($type) {
                 $q->where('type', $type);
             })
-            ->when($status === 'active', function ($q) use ($now) {
-                $q->where('is_active', true)
-                    ->where(fn ($w) => $w->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
-                    ->where(fn ($w) => $w->whereNull('expires_at')->orWhere('expires_at', '>=', $now));
+            ->when($status === 'active', function ($q) use ($now, $hasStartsAt, $hasExpiresAt) {
+                $q->where('is_active', true);
+                if ($hasStartsAt) {
+                    $q->where(fn ($w) => $w->whereNull('starts_at')->orWhere('starts_at', '<=', $now));
+                }
+                if ($hasExpiresAt) {
+                    $q->where(fn ($w) => $w->whereNull('expires_at')->orWhere('expires_at', '>=', $now));
+                }
             })
-            ->when($status === 'scheduled', fn ($q) => $q->where('is_active', true)->whereNotNull('starts_at')->where('starts_at', '>', $now))
-            ->when($status === 'expired', fn ($q) => $q->whereNotNull('expires_at')->where('expires_at', '<', $now))
+            ->when($status === 'scheduled' && $hasStartsAt, fn ($q) => $q->where('is_active', true)->whereNotNull('starts_at')->where('starts_at', '>', $now))
+            ->when($status === 'expired' && $hasExpiresAt, fn ($q) => $q->whereNotNull('expires_at')->where('expires_at', '<', $now))
             ->when($status === 'inactive', fn ($q) => $q->where('is_active', false));
 
         switch ($sort) {
@@ -68,11 +79,21 @@ class CouponController extends Controller
                 $query->orderBy('code');
                 break;
             case 'most_used':
-                $query->orderByDesc('usages_count')->orderByDesc('times_used');
+                if ($canCountUsages) {
+                    $query->orderByDesc('usages_count');
+                }
+                if ($hasTimesUsed) {
+                    $query->orderByDesc('times_used');
+                }
+                $query->latest();
                 break;
             case 'expiring_soon':
-                $query->orderByRaw('CASE WHEN expires_at IS NULL THEN 1 ELSE 0 END ASC')
-                    ->orderBy('expires_at', 'asc');
+                if ($hasExpiresAt) {
+                    $query->orderByRaw('CASE WHEN expires_at IS NULL THEN 1 ELSE 0 END ASC')
+                        ->orderBy('expires_at', 'asc');
+                } else {
+                    $query->latest();
+                }
                 break;
             case 'latest':
             default:
@@ -98,6 +119,8 @@ class CouponController extends Controller
      */
     public function create()
     {
+        Coupon::ensureSchema();
+
         return view('admin.coupons.create');
     }
 
@@ -106,9 +129,10 @@ class CouponController extends Controller
      */
     public function store(Request $request)
     {
+        Coupon::ensureSchema();
         $validated = $this->validateCoupon($request);
 
-        Coupon::create($validated);
+        Coupon::create($this->filterExistingColumns($validated));
 
         return redirect()->route('admin.coupons.index')
             ->with('success', "Coupon {$validated['code']} created successfully.");
@@ -119,11 +143,16 @@ class CouponController extends Controller
      */
     public function edit(Coupon $coupon)
     {
-        $coupon->loadCount('usages');
+        Coupon::ensureSchema();
 
-        try {
-            $recentUsages = $coupon->usages()->with('user:id,name,email')->latest()->take(8)->get();
-        } catch (\Throwable $e) {
+        if (Coupon::hasUsageTracking()) {
+            $coupon->loadCount('usages');
+            try {
+                $recentUsages = $coupon->usages()->with('user:id,name,email')->latest()->take(8)->get();
+            } catch (\Throwable $e) {
+                $recentUsages = collect();
+            }
+        } else {
             $recentUsages = collect();
         }
 
@@ -135,9 +164,10 @@ class CouponController extends Controller
      */
     public function update(Request $request, Coupon $coupon)
     {
+        Coupon::ensureSchema();
         $validated = $this->validateCoupon($request, $coupon);
 
-        $coupon->update($validated);
+        $coupon->update($this->filterExistingColumns($validated));
 
         return redirect()->route('admin.coupons.index')
             ->with('success', "Coupon {$coupon->code} updated successfully.");
@@ -239,5 +269,22 @@ class CouponController extends Controller
         }
 
         return $validated;
+    }
+
+    /**
+     * Guard against un-migrated columns if runtime DDL was disallowed.
+     */
+    private function filterExistingColumns(array $data): array
+    {
+        try {
+            $columns = Schema::getColumnListing('coupons');
+            if (!empty($columns)) {
+                return array_intersect_key($data, array_flip($columns));
+            }
+        } catch (\Throwable $e) {
+            // Fall back to full payload
+        }
+
+        return $data;
     }
 }

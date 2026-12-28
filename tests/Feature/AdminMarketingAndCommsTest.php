@@ -372,4 +372,32 @@ class AdminMarketingAndCommsTest extends TestCase
             ->assertRedirect();
         $this->assertDatabaseMissing('newsletter_subscribers', ['id' => $beauty->id]);
     }
+
+    public function test_coupons_index_recovers_when_coupon_usages_lacks_coupon_id(): void
+    {
+        [$admin] = $this->createUsers();
+
+        // Simulate legacy un-migrated coupon_usages table (only id + timestamps)
+        DB::statement('DROP TABLE IF EXISTS coupon_usages');
+        DB::statement('CREATE TABLE coupon_usages (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at DATETIME, updated_at DATETIME)');
+
+        $ref = new \ReflectionProperty(Coupon::class, 'schemaEnsured');
+        $ref->setAccessible(true);
+        $ref->setValue(null, false);
+
+        Coupon::create([
+            'code' => 'LEGACY10',
+            'type' => 'percentage',
+            'value' => 10,
+            'usage_limit_per_user' => 1,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.coupons.index'))
+            ->assertOk()
+            ->assertSee('LEGACY10');
+
+        $this->assertTrue(Coupon::hasUsageTracking());
+    }
 }
