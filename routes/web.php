@@ -291,11 +291,19 @@ Route::middleware(['auth', 'admin'])
             ->name('admin.dashboard');
 
         // Admin Products (slug-based, names admin.products.*)
+        Route::get('/products/export', [AdminProductController::class, 'exportCsv'])->name('admin.products.export');
+        Route::post('/products/bulk', [AdminProductController::class, 'bulkAction'])->name('admin.products.bulk');
         Route::resource('products', AdminProductController::class)
             ->scoped(['product' => 'slug'])
             ->names('admin.products');
 
-        // Extra product image delete
+        // Extra product actions & image management
+        Route::patch('/products/{product}/stock', [AdminProductController::class, 'updateStock'])
+            ->name('admin.products.updateStock');
+        Route::post('/products/{product}/duplicate', [AdminProductController::class, 'duplicate'])
+            ->name('admin.products.duplicate');
+        Route::put('/products/{product}/images/{index}/main', [AdminProductController::class, 'setMainImage'])
+            ->name('admin.products.setMainImage');
         Route::delete('/products/{product}/images/{index}', [AdminProductController::class, 'deleteImage'])
             ->name('admin.products.deleteImage');
 
