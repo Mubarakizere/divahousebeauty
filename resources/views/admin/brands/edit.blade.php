@@ -1,190 +1,249 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Edit Brand')
+@section('title', 'Edit Brand — ' . $brand->name)
 
 @section('content')
-<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+<div x-data="{ showDelete: false }" @keydown.window.escape="showDelete = false" class="max-w-4xl mx-auto space-y-6 pb-8">
 
-    {{-- Header --}}
-    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 mb-6">
+    {{-- Top Bar --}}
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-stone-200/90 rounded-xl px-5 py-4">
         <div>
-            <h1 class="text-2xl font-semibold text-gray-900 flex items-center">
-                <i class="fas fa-industry text-blue-600 mr-3"></i>
-                Edit Brand: {{ $brand->name }}
-            </h1>
-            <p class="mt-1 text-sm text-gray-600">
-                Update brand details, category and parent brand (sub-brand structure).
-            </p>
+            <a href="{{ route('admin.brands.index') }}"
+               class="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-[#111315] transition-colors mb-1">
+                <i class="fas fa-arrow-left text-[10px]"></i>
+                <span>Back to Brands</span>
+            </a>
+            <div class="flex items-center gap-2.5">
+                <h1 class="text-lg sm:text-xl font-display font-bold text-[#111315] tracking-tight">{{ $brand->name }}</h1>
+                <span class="px-2 py-0.5 rounded bg-stone-100 text-stone-600 font-mono text-[11px]">#{{ $brand->id }}</span>
+            </div>
         </div>
 
-        <a href="{{ route('admin.brands.index') }}"
-           class="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 text-sm font-medium">
-            <i class="fas fa-arrow-left mr-2"></i>
-            Back to Brands
-        </a>
+        <div class="flex items-center gap-2">
+            @if($brand->slug)
+                <a href="{{ route('brand.show', $brand) }}" target="_blank"
+                   class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 transition-colors">
+                    <span>View Storefront</span>
+                    <i class="fas fa-arrow-up-right-from-square text-[10px] text-stone-400"></i>
+                </a>
+            @endif
+        </div>
     </div>
 
-    {{-- Validation errors --}}
+    {{-- Validation Errors --}}
     @if($errors->any())
-        <div class="mb-6 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg">
-            <div class="flex">
-                <div class="flex-shrink-0">
-                    <i class="fas fa-exclamation-triangle"></i>
-                </div>
-                <div class="ml-3 text-sm">
-                    <p class="font-semibold mb-1">Please fix the following errors:</p>
-                    <ul class="list-disc list-inside space-y-1">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            </div>
+        <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
+            <div class="font-semibold mb-1">Please fix the following errors:</div>
+            <ul class="list-disc pl-4 space-y-0.5">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
         </div>
     @endif
 
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-
-        {{-- UPDATE FORM --}}
-        <form id="brand-update-form"
-              action="{{ route('admin.brands.update', $brand) }}"
-              method="POST"
-              class="space-y-6">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {{-- Edit Form --}}
+        <form action="{{ route('admin.brands.update', $brand) }}" method="POST"
+              class="lg:col-span-2 bg-white border border-stone-200/90 rounded-xl overflow-hidden self-start">
             @csrf
             @method('PUT')
 
-            {{-- Name --}}
-            <div>
-                <label for="name" class="block text-sm font-medium text-gray-700">
-                    Brand Name <span class="text-red-500">*</span>
-                </label>
-                <input
-                    type="text"
-                    name="name"
-                    id="name"
-                    value="{{ old('name', $brand->name) }}"
-                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    required
-                >
-                <p class="mt-1 text-xs text-gray-500">
-                    Slug: <span class="font-mono bg-gray-100 px-2 py-0.5 rounded">{{ $brand->slug }}</span>
-                    (auto-generated; may update if you change the name).
-                </p>
-            </div>
-
-            {{-- Category --}}
-            <div>
-                <label for="category_id" class="block text-sm font-medium text-gray-700">
-                    Category <span class="text-red-500">*</span>
-                </label>
-                <select
-                    name="category_id"
-                    id="category_id"
-                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    required
-                >
-                    @foreach($categories as $category)
-                        <option value="{{ $category->id }}"
-                            {{ (int) old('category_id', $brand->category_id) === $category->id ? 'selected' : '' }}>
-                            {{ $category->name }}
-                        </option>
-                    @endforeach
-                </select>
-                <p class="mt-1 text-xs text-gray-500">
-                    If you choose a parent brand, this brand will automatically use the parent’s category when saving.
-                </p>
-            </div>
-
-            {{-- Parent brand --}}
-            <div>
-                <label for="parent_id" class="block text-sm font-medium text-gray-700">
-                    Parent Brand (optional)
-                </label>
-                <select
-                    name="parent_id"
-                    id="parent_id"
-                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                >
-                    <option value="">None — top-level brand</option>
-
-                    @php
-                        $grouped = $possibleParents->groupBy(fn($b) => optional($b->category)->name ?? 'Uncategorized');
-                    @endphp
-
-                    @foreach($grouped as $categoryName => $groupBrands)
-                        <optgroup label="{{ $categoryName }}">
-                            @foreach($groupBrands as $parent)
-                                <option value="{{ $parent->id }}"
-                                    {{ (int) old('parent_id', $brand->parent_id) === $parent->id ? 'selected' : '' }}>
-                                    {{ $parent->name }}
-                                </option>
-                            @endforeach
-                        </optgroup>
-                    @endforeach
-                </select>
-                <p class="mt-1 text-xs text-gray-500">
-                    Use this if this brand is a sub-brand of an existing top-level brand.
-                    The child will inherit the parent’s category on save.
-                </p>
-            </div>
-
-            {{-- Info about children --}}
-            @if($brand->children && $brand->children->count())
-                <div class="border border-yellow-100 bg-yellow-50 text-yellow-800 text-xs rounded-lg px-3 py-3">
-                    <div class="flex items-start">
-                        <i class="fas fa-info-circle mt-0.5 mr-2"></i>
-                        <div>
-                            <p class="font-semibold mb-1">Sub-brands under this brand</p>
-                            <p class="mb-1">
-                                This brand currently has
-                                <span class="font-semibold">{{ $brand->children->count() }}</span>
-                                sub-brand(s):
-                            </p>
-                            <ul class="list-disc list-inside">
-                                @foreach($brand->children as $child)
-                                    <li>{{ $child->name }}</li>
-                                @endforeach
-                            </ul>
-                            <p class="mt-2">
-                                If you delete this brand, its sub-brands will be detached (their parent will be set to "None").
-                            </p>
-                        </div>
-                    </div>
+            <div class="p-5 sm:p-6 space-y-5">
+                <div>
+                    <label for="name" class="block text-xs font-semibold text-[#111315] mb-1.5">
+                        Brand Name <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="text"
+                           id="name"
+                           name="name"
+                           value="{{ old('name', $brand->name) }}"
+                           required
+                           class="w-full h-10 px-3.5 rounded-lg border border-stone-200 text-sm text-[#111315] focus:border-[#C5A059] focus:ring-2 focus:ring-[#C5A059]/20 outline-none">
                 </div>
-            @endif
+
+                <div>
+                    <label for="parent_id" class="block text-xs font-semibold text-[#111315] mb-1.5">
+                        Parent Brand <span class="text-stone-400 font-normal">(Optional)</span>
+                    </label>
+                    <select id="parent_id"
+                            name="parent_id"
+                            class="w-full h-10 px-3 rounded-lg border border-stone-200 bg-white text-sm text-[#111315] focus:border-[#C5A059] focus:ring-2 focus:ring-[#C5A059]/20 outline-none">
+                        <option value="">None — Top-Level Brand</option>
+                        @foreach($possibleParents as $parentBrand)
+                            <option value="{{ $parentBrand->id }}"
+                                    data-category-id="{{ $parentBrand->category_id }}"
+                                    data-category-name="{{ $parentBrand->category?->name ?? 'Unassigned' }}"
+                                    {{ (string) old('parent_id', $brand->parent_id) === (string) $parentBrand->id ? 'selected' : '' }}>
+                                {{ $parentBrand->name }} @if($parentBrand->category) ({{ $parentBrand->category->name }}) @endif
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label for="category_id" class="block text-xs font-semibold text-[#111315] mb-1.5">
+                        Category <span class="text-rose-500">*</span>
+                    </label>
+                    <select id="category_id"
+                            name="category_id"
+                            required
+                            class="w-full h-10 px-3 rounded-lg border border-stone-200 bg-white text-sm text-[#111315] focus:border-[#C5A059] focus:ring-2 focus:ring-[#C5A059]/20 outline-none transition-colors">
+                        <option value="">Select Category</option>
+                        @foreach($categories as $category)
+                            <option value="{{ $category->id }}" {{ (string) old('category_id', $brand->category_id) === (string) $category->id ? 'selected' : '' }}>
+                                {{ $category->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <p id="category-inherit-hint" class="hidden text-[11px] text-[#9A7838] font-medium mt-1">
+                        <i class="fas fa-link mr-1"></i>
+                        Synced with parent brand category (<span id="inherited-cat-name"></span>).
+                    </p>
+                </div>
+            </div>
+
+            <div class="px-5 sm:px-6 py-4 bg-[#F7F7F5] border-t border-stone-200/80 flex items-center justify-end gap-2.5">
+                <a href="{{ route('admin.brands.index') }}"
+                   class="h-9 px-4 inline-flex items-center rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 transition-colors">
+                    Cancel
+                </a>
+                <button type="submit"
+                        class="h-9 px-5 inline-flex items-center gap-1.5 rounded-lg bg-[#111315] hover:bg-zinc-800 text-white text-xs font-medium transition-colors">
+                    <i class="fas fa-save text-[11px] text-[#C5A059]"></i>
+                    <span>Save Changes</span>
+                </button>
+            </div>
         </form>
 
-        {{-- ACTION BUTTONS (separate from the form to avoid nesting issues) --}}
-        <div class="pt-4 flex items-center justify-between gap-3">
-            <a href="{{ route('admin.brands.index') }}"
-               class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
-                Cancel
-            </a>
+        {{-- Right Rail: Metadata & Danger Zone --}}
+        <div class="space-y-4">
+            <div class="bg-white border border-stone-200/90 rounded-xl p-5 space-y-4">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-stone-500">Brand Snapshot</h2>
 
-            <div class="flex items-center gap-3">
-                {{-- Submit update form --}}
-                <button type="submit"
-                        form="brand-update-form"
-                        class="inline-flex items-center px-5 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-                    <i class="fas fa-save mr-2"></i>
-                    Update Brand
+                <dl class="space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <dt class="text-stone-500">Slug</dt>
+                        <dd class="font-mono text-[#111315] text-[11px] truncate">/{{ $brand->slug }}</dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <dt class="text-stone-500">Linked Products</dt>
+                        <dd class="font-semibold text-[#111315] tabular-nums">
+                            <a href="{{ route('admin.products.index', ['brand_id' => $brand->id]) }}" class="hover:text-[#C5A059] underline">
+                                {{ number_format($brand->products_count) }}
+                            </a>
+                        </dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <dt class="text-stone-500">Sub-Brands</dt>
+                        <dd class="font-semibold text-[#111315] tabular-nums">{{ number_format($brand->children_count) }}</dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 pt-2 border-t border-stone-100">
+                        <dt class="text-stone-500">Created</dt>
+                        <dd class="text-stone-700 tabular-nums">{{ $brand->created_at?->format('M d, Y') ?? '—' }}</dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <dt class="text-stone-500">Updated</dt>
+                        <dd class="text-stone-700 tabular-nums">{{ $brand->updated_at?->diffForHumans() ?? '—' }}</dd>
+                    </div>
+                </dl>
+            </div>
+
+            <div class="bg-white border border-rose-200/80 rounded-xl p-5 space-y-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-rose-700">Danger Zone</h2>
+                <p class="text-[11px] text-stone-600 leading-relaxed">
+                    Deleting this brand removes it from catalog filters.
+                    @if($brand->children_count > 0)
+                        Its {{ $brand->children_count }} sub-brand(s) will be detached to top-level.
+                    @endif
+                </p>
+                <button type="button"
+                        @click="showDelete = true"
+                        class="w-full h-9 inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors">
+                    <i class="fas fa-trash text-[11px]"></i>
+                    <span>Delete Brand</span>
                 </button>
+            </div>
+        </div>
+    </div>
 
-                {{-- DELETE FORM (separate form, NOT nested) --}}
-                <form action="{{ route('admin.brands.destroy', $brand) }}"
-                      method="POST"
-                      onsubmit="return confirm('Delete this brand? This cannot be undone. Sub-brands will be detached.');">
+    {{-- Delete Confirmation Modal --}}
+    <div x-show="showDelete"
+         x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F1115]/60 backdrop-blur-[1px]"
+         @click.self="showDelete = false">
+        <div class="w-full max-w-md bg-white border border-stone-200 rounded-2xl shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-stone-100 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                        <i class="fas fa-triangle-exclamation text-sm"></i>
+                    </div>
+                    <h3 class="text-sm font-display font-bold text-[#111315]">Delete Brand</h3>
+                </div>
+                <button type="button" @click="showDelete = false" class="text-stone-400 hover:text-stone-600">
+                    <i class="fas fa-times text-xs"></i>
+                </button>
+            </div>
+
+            <div class="p-5 text-xs text-stone-600 space-y-2.5">
+                <p>Delete <strong class="text-[#111315]">{{ $brand->name }}</strong>? This action cannot be undone.</p>
+                @if($brand->products_count > 0 || $brand->children_count > 0)
+                    <div class="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900 space-y-1">
+                        @if($brand->products_count > 0)
+                            <div>{{ $brand->products_count }} linked product(s) will lose their brand assignment.</div>
+                        @endif
+                        @if($brand->children_count > 0)
+                            <div>{{ $brand->children_count }} sub-brand(s) will become top-level brands.</div>
+                        @endif
+                    </div>
+                @endif
+            </div>
+
+            <div class="px-5 py-3.5 bg-[#F7F7F5] border-t border-stone-200/80 flex items-center justify-end gap-2">
+                <button type="button" @click="showDelete = false"
+                        class="h-8 px-3 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700">
+                    Cancel
+                </button>
+                <form action="{{ route('admin.brands.destroy', $brand) }}" method="POST">
                     @csrf
                     @method('DELETE')
                     <button type="submit"
-                            class="inline-flex items-center px-4 py-2 border border-red-200 text-sm font-medium rounded-lg text-red-700 bg-red-50 hover:bg-red-100">
-                        <i class="fas fa-trash mr-2"></i>
-                        Delete
+                            class="h-8 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition-colors">
+                        Delete Brand
                     </button>
                 </form>
             </div>
         </div>
-
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const parentSelect = document.getElementById('parent_id');
+    const categorySelect = document.getElementById('category_id');
+    const hint = document.getElementById('category-inherit-hint');
+    const hintName = document.getElementById('inherited-cat-name');
+
+    function syncParentCategory() {
+        const option = parentSelect.options[parentSelect.selectedIndex];
+        const parentCatId = option?.dataset?.categoryId;
+        const parentCatName = option?.dataset?.categoryName;
+
+        if (parentSelect.value && parentCatId) {
+            categorySelect.value = parentCatId;
+            categorySelect.classList.add('pointer-events-none', 'bg-stone-50', 'text-stone-500');
+            hintName.textContent = parentCatName || 'Parent Category';
+            hint.classList.remove('hidden');
+        } else {
+            categorySelect.classList.remove('pointer-events-none', 'bg-stone-50', 'text-stone-500');
+            hint.classList.add('hidden');
+        }
+    }
+
+    parentSelect.addEventListener('change', syncParentCategory);
+    syncParentCategory();
+});
+</script>
+@endpush

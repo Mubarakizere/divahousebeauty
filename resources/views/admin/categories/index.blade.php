@@ -1,337 +1,249 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Manage Categories')
+@section('title', 'Categories')
 
 @section('content')
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+<div x-data="categoriesIndex({{ $categories->pluck('id')->toJson() }})"
+     @keydown.window.escape="closeDelete()"
+     class="space-y-6 pb-8">
 
     {{-- Header --}}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
-        <div class="mb-4 sm:mb-0">
-            <h1 class="text-2xl font-bold text-gray-900 flex items-center">
-                <i class="fas fa-tags text-blue-600 mr-3"></i>
-                Category Management
-            </h1>
-            <p class="mt-1 text-sm text-gray-600">Organize products by category</p>
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-stone-200/90 rounded-xl px-5 py-4">
+        <div>
+            <div class="flex items-center gap-2.5">
+                <h1 class="text-lg sm:text-xl font-display font-bold text-[#111315] tracking-tight">Categories</h1>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-stone-100 text-stone-700 tabular-nums">
+                    {{ number_format($categories->total()) }} matching
+                </span>
+            </div>
+            <p class="text-xs text-stone-500 mt-0.5">Organize catalog taxonomy, storefront navigation, and brand groupings.</p>
         </div>
 
-        <a href="{{ route('admin.categories.create') }}"
-           class="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium">
-            <i class="fas fa-plus mr-2"></i>
-            Add Category
-        </a>
+        <div class="flex items-center gap-2">
+            <a href="{{ route('admin.brands.index') }}"
+               class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 transition-colors">
+                <i class="fas fa-layer-group text-[11px] text-stone-400"></i>
+                <span>Manage Brands</span>
+            </a>
+            <a href="{{ route('admin.categories.create') }}"
+               class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#111315] hover:bg-zinc-800 text-white text-xs font-medium transition-colors">
+                <i class="fas fa-plus text-[11px] text-[#C5A059]"></i>
+                <span>Add Category</span>
+            </a>
+        </div>
     </div>
 
-    {{-- Search --}}
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-        <form method="GET"
-              action="{{ route('admin.categories.index') }}"
-              class="flex flex-col sm:flex-row gap-4">
-
-            <div class="flex-1">
-                <label for="search" class="sr-only">Search categories</label>
-                <div class="relative">
-                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <i class="fas fa-search text-gray-400"></i>
-                    </div>
-                    <input
-                        type="text"
-                        name="search"
-                        id="search"
-                        value="{{ request('search') }}"
-                        class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                        placeholder="Search by category name..."
-                    >
-                </div>
-            </div>
-
-            <button type="submit"
-                    class="inline-flex items-center px-6 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors font-medium">
-                <i class="fas fa-search mr-2"></i>
-                Search
-            </button>
-
-            @if(request('search'))
-                <a href="{{ route('admin.categories.index') }}"
-                   class="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors">
-                    <i class="fas fa-times mr-2"></i>
-                    Clear
-                </a>
-            @endif
-        </form>
-    </div>
-
-    {{-- Flash message --}}
+    {{-- Flash --}}
     @if(session('success'))
-        <div class="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg mb-6 flex items-center">
-            <i class="fas fa-check-circle mr-2"></i>
-            {{ session('success') }}
+        <div class="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900">
+            <div class="flex items-center gap-2"><i class="fas fa-circle-check text-emerald-600"></i><span>{{ session('success') }}</span></div>
+            <button type="button" onclick="this.parentElement.remove()" class="text-emerald-600 hover:text-emerald-800"><i class="fas fa-times"></i></button>
         </div>
     @endif
 
-    {{-- ======================= --}}
-    {{-- Categories exist state --}}
-    {{-- ======================= --}}
-    @if($categories->count())
+    {{-- KPI Strip --}}
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="bg-white border border-stone-200/90 rounded-xl p-4">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Total Categories</div>
+            <div class="mt-1.5 text-xl font-display font-bold text-[#111315] tabular-nums">{{ number_format($stats['total']) }}</div>
+        </div>
+        <div class="bg-white border border-stone-200/90 rounded-xl p-4">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Active (With SKUs)</div>
+            <div class="mt-1.5 text-xl font-display font-bold text-emerald-700 tabular-nums">{{ number_format($stats['with_products']) }}</div>
+        </div>
+        <div class="bg-white border border-stone-200/90 rounded-xl p-4">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Empty Categories</div>
+            <div class="mt-1.5 text-xl font-display font-bold text-amber-600 tabular-nums">{{ number_format($stats['empty']) }}</div>
+        </div>
+        <div class="bg-white border border-stone-200/90 rounded-xl p-4">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Linked Brands</div>
+            <div class="mt-1.5 text-xl font-display font-bold text-[#111315] tabular-nums">{{ number_format($stats['total_brands']) }}</div>
+        </div>
+    </div>
 
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-
-            {{-- Desktop table header --}}
-            <div class="hidden lg:block">
-                <div class="bg-gray-50 px-6 py-3 border-b border-gray-200">
-                    <div class="grid grid-cols-5 gap-4 text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        <div class="text-center w-10">#</div>
-                        <div>Name</div>
-                        <div class="text-center">Created</div>
-                        <div class="text-center">Updated</div>
-                        <div class="text-center">Actions</div>
-                    </div>
+    {{-- Search & Sort --}}
+    <div class="bg-white border border-stone-200/90 rounded-xl p-4">
+        <form method="GET" action="{{ route('admin.categories.index') }}" class="grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div class="md:col-span-7">
+                <div class="relative">
+                    <i class="fas fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 text-xs"></i>
+                    <input type="text" name="search" value="{{ $search }}" placeholder="Search categories by name, slug, or ID..."
+                           class="w-full h-9 pl-9 pr-3 text-xs border border-stone-200 rounded-lg bg-stone-50/60 focus:bg-white focus:outline-none focus:border-[#C5A059]">
                 </div>
             </div>
+            <div class="md:col-span-3">
+                <select name="sort" class="w-full h-9 px-2.5 text-xs border border-stone-200 rounded-lg bg-white focus:outline-none focus:border-[#C5A059]">
+                    <option value="latest" @selected($sort === 'latest')>Newest First</option>
+                    <option value="name_asc" @selected($sort === 'name_asc')>Name A–Z</option>
+                    <option value="name_desc" @selected($sort === 'name_desc')>Name Z–A</option>
+                    <option value="products_desc" @selected($sort === 'products_desc')>Most Products</option>
+                    <option value="oldest" @selected($sort === 'oldest')>Oldest First</option>
+                </select>
+            </div>
+            <div class="md:col-span-2 flex items-center gap-2">
+                <button type="submit" class="flex-1 h-9 px-3 rounded-lg bg-[#111315] hover:bg-zinc-800 text-white text-xs font-medium">Apply</button>
+                @if($search !== '' || $sort !== 'latest')
+                    <a href="{{ route('admin.categories.index') }}" class="h-9 px-2.5 inline-flex items-center rounded-lg border border-stone-200 hover:bg-stone-50 text-stone-600 text-xs" title="Reset">
+                        <i class="fas fa-times"></i>
+                    </a>
+                @endif
+            </div>
+        </form>
+    </div>
 
-            {{-- Rows --}}
-            <div class="divide-y divide-gray-200">
-                @foreach ($categories as $category)
-                    {{-- Desktop row --}}
-                    <div class="hidden lg:block px-6 py-4 hover:bg-gray-50 transition-colors">
-                        <div class="grid grid-cols-5 gap-4 items-center">
+    {{-- Bulk Toolbar --}}
+    <div x-show="selectedIds.length > 0" x-cloak
+         class="flex items-center justify-between gap-3 bg-[#111315] text-white rounded-xl px-4 py-3 shadow-lg">
+        <div class="flex items-center gap-3 text-xs">
+            <span class="px-2 py-0.5 rounded bg-[#C5A059] text-[#111315] font-bold tabular-nums" x-text="selectedIds.length"></span>
+            <span>category(ies) selected</span>
+            <button type="button" @click="selectedIds = []" class="text-zinc-400 hover:text-white underline text-[11px]">Clear</button>
+        </div>
 
-                            {{-- # --}}
-                            <div class="text-center text-sm text-gray-900 font-medium">
-                                {{ $rowStart + $loop->iteration }}
-                            </div>
+        <form action="{{ route('admin.categories.bulk') }}" method="POST"
+              onsubmit="return confirm('Delete selected categories? Associated products may be removed by cascade.');">
+            @csrf
+            <input type="hidden" name="action" value="delete">
+            <template x-for="id in selectedIds" :key="'bc-' + id">
+                <input type="hidden" name="category_ids[]" :value="id">
+            </template>
+            <button type="submit" class="h-8 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">
+                Delete Selected
+            </button>
+        </form>
+    </div>
 
-                            {{-- Name --}}
-                            <div>
-                                <div class="text-sm font-medium text-gray-900 truncate flex items-center">
-                                    <i class="fas fa-tag text-gray-400 mr-2"></i>
-                                    <span>{{ $category->name }}</span>
-                                </div>
-                                <div class="text-xs text-gray-500">
-                                    ID: {{ $category->id }}
-                                </div>
-                            </div>
+    {{-- Table / Mobile Cards --}}
+    @if($categories->count())
+        <div class="bg-white border border-stone-200/90 rounded-xl overflow-hidden">
+            <div class="hidden lg:block overflow-x-auto">
+                <table class="w-full text-xs">
+                    <thead>
+                        <tr class="border-b border-stone-200 bg-stone-50/80 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                            <th class="py-3 pl-4 pr-2 w-10 text-center">
+                                <input type="checkbox" @change="toggleAll($event.target.checked)"
+                                       :checked="pageIds.length > 0 && selectedIds.length === pageIds.length"
+                                       class="rounded border-stone-300 text-[#111315] focus:ring-[#C5A059]">
+                            </th>
+                            <th class="py-3 px-3 text-left">Category</th>
+                            <th class="py-3 px-3 text-center">Brands</th>
+                            <th class="py-3 px-3 text-center">Products</th>
+                            <th class="py-3 px-3 text-left">Updated</th>
+                            <th class="py-3 pl-3 pr-4 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-stone-100">
+                        @foreach($categories as $category)
+                            <tr class="hover:bg-stone-50/70 transition-colors">
+                                <td class="py-3.5 pl-4 pr-2 text-center">
+                                    <input type="checkbox" value="{{ $category->id }}" x-model.number="selectedIds"
+                                           class="rounded border-stone-300 text-[#111315] focus:ring-[#C5A059]">
+                                </td>
+                                <td class="py-3.5 px-3">
+                                    <a href="{{ route('admin.categories.edit', $category->id) }}" class="font-semibold text-[#111315] hover:text-[#A98643]">
+                                        {{ $category->name }}
+                                    </a>
+                                    <div class="text-[10px] text-stone-400 font-mono mt-0.5">
+                                        #{{ $category->id }} · /category/{{ $category->slug }}
+                                        <a href="{{ route('category.show', $category->slug) }}" target="_blank" class="ml-1 text-[#A98643] hover:underline">View ↗</a>
+                                    </div>
+                                </td>
+                                <td class="py-3.5 px-3 text-center tabular-nums">
+                                    <span class="px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 font-medium">{{ $category->brands_count }}</span>
+                                </td>
+                                <td class="py-3.5 px-3 text-center tabular-nums">
+                                    <a href="{{ route('admin.products.index', ['category_id' => $category->id]) }}"
+                                       class="inline-flex items-center px-2.5 py-0.5 rounded-md font-semibold {{ $category->products_count > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-stone-100 text-stone-400' }}">
+                                        {{ $category->products_count }}
+                                    </a>
+                                </td>
+                                <td class="py-3.5 px-3 text-stone-500 tabular-nums">
+                                    <div>{{ $category->created_at?->format('M j, Y') ?? '—' }}</div>
+                                    <div class="text-[10px] text-stone-400">{{ $category->updated_at?->diffForHumans() ?? '' }}</div>
+                                </td>
+                                <td class="py-3.5 pl-3 pr-4 text-right whitespace-nowrap">
+                                    <div class="inline-flex items-center gap-1">
+                                        <a href="{{ route('admin.categories.edit', $category->id) }}"
+                                           class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-[#111315] text-[#111315] hover:text-white text-[11px] font-medium transition-colors">
+                                            Edit
+                                        </a>
+                                        <button type="button"
+                                                @click="openDelete('{{ route('admin.categories.destroy', $category->id) }}', '{{ addslashes($category->name) }}')"
+                                                class="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                                title="Delete">
+                                            <i class="fas fa-trash text-xs"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
 
-                            {{-- Created --}}
-                            <div class="text-center text-sm text-gray-700">
-                                {{ $category->created_at ? $category->created_at->format('d M Y') : '—' }}
-                            </div>
-
-                            {{-- Updated --}}
-                            <div class="text-center text-sm text-gray-700">
-                                {{ $category->updated_at ? $category->updated_at->diffForHumans() : '—' }}
-                            </div>
-
-                            {{-- Actions --}}
-                            <div class="flex justify-center space-x-2">
-                                <a href="{{ route('admin.categories.edit', $category->id) }}"
-                                   class="inline-flex items-center p-2 bg-yellow-100 text-yellow-700 rounded-lg hover:bg-yellow-200 transition-colors"
-                                   title="Edit Category">
-                                    <i class="fas fa-edit text-sm"></i>
-                                </a>
-
-                                <form action="{{ route('admin.categories.destroy', $category->id) }}"
-                                      method="POST"
-                                      class="inline-block"
-                                      onsubmit="return confirm('Delete this category?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit"
-                                            class="inline-flex items-center p-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors"
-                                            title="Delete Category">
-                                        <i class="fas fa-trash text-sm"></i>
-                                    </button>
-                                </form>
+            {{-- Mobile --}}
+            <div class="lg:hidden divide-y divide-stone-100">
+                @foreach($categories as $category)
+                    <div class="p-4 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <input type="checkbox" value="{{ $category->id }}" x-model.number="selectedIds" class="rounded border-stone-300">
+                            <div class="min-w-0">
+                                <a href="{{ route('admin.categories.edit', $category->id) }}" class="text-sm font-semibold text-[#111315] truncate block">{{ $category->name }}</a>
+                                <div class="text-[11px] text-stone-500 tabular-nums">{{ $category->products_count }} products · {{ $category->brands_count }} brands</div>
                             </div>
                         </div>
-                    </div>
-
-                    {{-- Mobile card --}}
-                    <div class="lg:hidden p-4">
-                        <div class="flex items-start justify-between">
-                            <div class="flex-1 min-w-0">
-                                <div class="flex items-start">
-                                    <div class="flex-shrink-0 w-10 h-10 rounded-md bg-gray-100 flex items-center justify-center mr-3">
-                                        <i class="fas fa-tag text-gray-500"></i>
-                                    </div>
-
-                                    <div class="flex-1">
-                                        <h3 class="text-sm font-medium text-gray-900 truncate flex items-center">
-                                            <span class="mr-2">{{ $category->name }}</span>
-                                            <span class="text-[11px] text-gray-500 font-normal">#{{ $category->id }}</span>
-                                        </h3>
-
-                                        <div class="mt-1 text-xs text-gray-500 space-y-1">
-                                            <div>
-                                                Created:
-                                                <span class="font-medium text-gray-800">
-                                                    {{ $category->created_at ? $category->created_at->format('d M Y') : '—' }}
-                                                </span>
-                                            </div>
-
-                                            <div>
-                                                Updated:
-                                                <span class="font-medium text-gray-800">
-                                                    {{ $category->updated_at ? $category->updated_at->diffForHumans() : '—' }}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {{-- Actions --}}
-                            <div class="flex flex-col space-y-2 ml-4">
-                                <a href="{{ route('admin.categories.edit', $category->id) }}"
-                                   class="p-2 bg-yellow-100 text-yellow-700 rounded-lg hover:bg-yellow-200 transition-colors"
-                                   title="Edit">
-                                    <i class="fas fa-edit text-sm"></i>
-                                </a>
-
-                                <form action="{{ route('admin.categories.destroy', $category->id) }}"
-                                      method="POST"
-                                      class="inline-block"
-                                      onsubmit="return confirm('Delete this category?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit"
-                                            class="p-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors"
-                                            title="Delete">
-                                        <i class="fas fa-trash text-sm"></i>
-                                    </button>
-                                </form>
-                            </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <a href="{{ route('admin.categories.edit', $category->id) }}" class="px-2.5 py-1 rounded-lg bg-[#111315] text-white text-xs">Edit</a>
+                            <button type="button" @click="openDelete('{{ route('admin.categories.destroy', $category->id) }}', '{{ addslashes($category->name) }}')" class="px-2 py-1 rounded-lg border border-rose-200 text-rose-600 text-xs">
+                                <i class="fas fa-trash"></i>
+                            </button>
                         </div>
                     </div>
                 @endforeach
-            </div> {{-- /divide-y --}}
-        </div> {{-- /table wrapper --}}
+            </div>
+        </div>
 
-        {{-- Pagination (only if this is really a paginator) --}}
-        @if(
-            $categories instanceof \Illuminate\Contracts\Pagination\Paginator &&
-            $categories->hasPages()
-        )
-            <div class="bg-white px-4 py-3 border-t border-gray-200 sm:px-6 mt-6 rounded-lg shadow-sm">
-                <div class="flex items-center justify-between">
-
-                    {{-- Mobile prev/next --}}
-                    <div class="flex-1 flex justify-between sm:hidden">
-                        @if($categories->onFirstPage())
-                            <span class="relative inline-flex items-center px-4 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 cursor-default rounded-md">
-                                Previous
-                            </span>
-                        @else
-                            <a href="{{ $categories->previousPageUrl() }}"
-                               class="relative inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50">
-                                Previous
-                            </a>
-                        @endif
-
-                        @if($categories->hasMorePages())
-                            <a href="{{ $categories->nextPageUrl() }}"
-                               class="ml-3 relative inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50">
-                                Next
-                            </a>
-                        @else
-                            <span class="ml-3 relative inline-flex items-center px-4 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 cursor-default rounded-md">
-                                Next
-                            </span>
-                        @endif
-                    </div>
-
-                    {{-- Desktop pagination --}}
-                    <div class="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-                        <div>
-                            <p class="text-sm text-gray-700">
-                                Showing
-                                <span class="font-medium">{{ $categories->firstItem() }}</span>
-                                to
-                                <span class="font-medium">{{ $categories->lastItem() }}</span>
-                                of
-                                <span class="font-medium">{{ $categories->total() }}</span>
-                                categories
-                            </p>
-                        </div>
-
-                        <div>
-                            <nav class="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
-                                {{-- Prev --}}
-                                @if($categories->onFirstPage())
-                                    <span class="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 cursor-default">
-                                        <i class="fas fa-chevron-left"></i>
-                                    </span>
-                                @else
-                                    <a href="{{ $categories->previousPageUrl() }}"
-                                       class="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50">
-                                        <i class="fas fa-chevron-left"></i>
-                                    </a>
-                                @endif
-
-                                {{-- Page numbers --}}
-                                @foreach($categories->getUrlRange(1, $categories->lastPage()) as $page => $url)
-                                    @if($page == $categories->currentPage())
-                                        <span class="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-blue-50 text-sm font-medium text-blue-600">
-                                            {{ $page }}
-                                        </span>
-                                    @else
-                                        <a href="{{ $url }}"
-                                           class="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50">
-                                            {{ $page }}
-                                        </a>
-                                    @endif
-                                @endforeach
-
-                                {{-- Next --}}
-                                @if($categories->hasMorePages())
-                                    <a href="{{ $categories->nextPageUrl() }}"
-                                       class="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50">
-                                        <i class="fas fa-chevron-right"></i>
-                                    </a>
-                                @else
-                                    <span class="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 cursor-default">
-                                        <i class="fas fa-chevron-right"></i>
-                                    </span>
-                                @endif
-                            </nav>
-                        </div>
-                    </div>
+        @if($categories->hasPages())
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-stone-200/90 rounded-xl px-4 py-3 text-xs">
+                <div class="text-stone-500 tabular-nums">
+                    Showing <strong class="text-[#111315]">{{ $categories->firstItem() }}</strong>–<strong class="text-[#111315]">{{ $categories->lastItem() }}</strong> of <strong class="text-[#111315]">{{ $categories->total() }}</strong>
                 </div>
+                <div>{{ $categories->links() }}</div>
             </div>
         @endif
-
-    {{-- ======================= --}}
-    {{-- No categories state     --}}
-    {{-- ======================= --}}
     @else
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-12 text-center">
-            <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <i class="fas fa-tags text-2xl text-gray-400"></i>
-            </div>
-            <h3 class="text-lg font-medium text-gray-900 mb-2">No categories found</h3>
-            <p class="text-gray-600 mb-6">
-                @if(request('search'))
-                    No categories match your search. Try a different name.
-                @else
-                    Start by creating a category (e.g. "Lashes", "Makeup", "Hair", etc.).
-                @endif
-            </p>
-
-            @if(request('search'))
-                <a href="{{ route('admin.categories.index') }}"
-                   class="inline-flex items-center px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors font-medium mr-3">
-                    <i class="fas fa-times mr-2"></i>
-                    Clear Search
-                </a>
-            @endif
-
-            <a href="{{ route('admin.categories.create') }}"
-               class="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium">
-                <i class="fas fa-plus mr-2"></i>
-                Add First Category
-            </a>
+        <div class="bg-white border border-stone-200/90 rounded-xl p-12 text-center">
+            <div class="w-12 h-12 rounded-full bg-stone-100 text-stone-400 flex items-center justify-center mx-auto mb-3"><i class="fas fa-tags"></i></div>
+            <h3 class="text-sm font-display font-semibold text-[#111315]">No categories found</h3>
+            <p class="text-xs text-stone-500 mt-1 mb-4">Create your first category to start organizing products.</p>
+            <a href="{{ route('admin.categories.create') }}" class="inline-flex px-4 py-2 rounded-lg bg-[#111315] text-white text-xs font-medium">Add Category</a>
         </div>
-    @endif {{-- closes @if($categories->count()) --}}
+    @endif
 
+    {{-- Delete Modal --}}
+    <div x-show="del.show" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[2px] p-4" @click.self="closeDelete()">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm border border-stone-200 p-6">
+            <h3 class="text-sm font-display font-bold text-[#111315]">Delete Category</h3>
+            <p class="text-xs text-stone-600 mt-2">Are you sure you want to delete <strong class="text-[#111315]" x-text="del.name"></strong>? Products in this category may also be deleted.</p>
+            <form :action="del.action" method="POST" x-ref="delForm" class="hidden">@csrf @method('DELETE')</form>
+            <div class="mt-5 flex justify-end gap-2">
+                <button type="button" @click="closeDelete()" class="px-4 py-2 rounded-lg border border-stone-200 text-xs font-medium text-stone-700">Cancel</button>
+                <button type="button" @click="$refs.delForm.submit()" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Delete</button>
+            </div>
+        </div>
+    </div>
 </div>
+
+<script>
+    function categoriesIndex(pageIds) {
+        return {
+            pageIds: pageIds || [],
+            selectedIds: [],
+            del: { show: false, name: '', action: '' },
+            toggleAll(checked) { this.selectedIds = checked ? [...this.pageIds] : []; },
+            openDelete(action, name) { this.del = { show: true, action, name }; },
+            closeDelete() { this.del.show = false; }
+        };
+    }
+</script>
 @endsection

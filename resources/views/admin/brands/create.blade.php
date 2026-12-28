@@ -1,141 +1,142 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Add Brand')
+@section('title', 'Create Brand')
 
 @section('content')
-<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+<div class="max-w-3xl mx-auto space-y-6 pb-8">
 
-    {{-- Header --}}
-    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 mb-6">
+    {{-- Top Bar --}}
+    <div class="flex items-center justify-between gap-4 bg-white border border-stone-200/90 rounded-xl px-5 py-4">
         <div>
-            <h1 class="text-2xl font-semibold text-gray-900 flex items-center">
-                <i class="fas fa-industry text-blue-600 mr-3"></i>
-                Add New Brand
-            </h1>
-            <p class="mt-1 text-sm text-gray-600">
-                Create a brand and optionally attach it as a sub-brand to another brand in the same category.
-            </p>
+            <a href="{{ route('admin.brands.index') }}"
+               class="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-[#111315] transition-colors mb-1">
+                <i class="fas fa-arrow-left text-[10px]"></i>
+                <span>Back to Brands</span>
+            </a>
+            <h1 class="text-lg sm:text-xl font-display font-bold text-[#111315] tracking-tight">Create Brand</h1>
         </div>
-
-        <a href="{{ route('admin.brands.index') }}"
-           class="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-800 rounded-lg hover:bg-gray-200 text-sm font-medium">
-            <i class="fas fa-arrow-left mr-2"></i>
-            Back to Brands
-        </a>
+        <span class="px-2.5 py-1 rounded-md bg-[#111315] text-[#C5A059] text-[11px] font-semibold">
+            Catalog Taxonomy
+        </span>
     </div>
 
-    {{-- Validation errors --}}
+    {{-- Validation Errors --}}
     @if($errors->any())
-        <div class="mb-6 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg">
-            <div class="flex">
-                <div class="flex-shrink-0">
-                    <i class="fas fa-exclamation-triangle"></i>
-                </div>
-                <div class="ml-3 text-sm">
-                    <p class="font-semibold mb-1">Please fix the following errors:</p>
-                    <ul class="list-disc list-inside space-y-1">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            </div>
+        <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
+            <div class="font-semibold mb-1">Please fix the following errors:</div>
+            <ul class="list-disc pl-4 space-y-0.5">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
         </div>
     @endif
 
-    {{-- Form --}}
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <form action="{{ route('admin.brands.store') }}" method="POST" class="space-y-6">
-            @csrf
+    {{-- Form Card --}}
+    <form action="{{ route('admin.brands.store') }}" method="POST"
+          class="bg-white border border-stone-200/90 rounded-xl overflow-hidden">
+        @csrf
 
-            {{-- Name --}}
+        <div class="p-5 sm:p-6 space-y-5">
             <div>
-                <label for="name" class="block text-sm font-medium text-gray-700">
-                    Brand Name <span class="text-red-500">*</span>
+                <label for="name" class="block text-xs font-semibold text-[#111315] mb-1.5">
+                    Brand Name <span class="text-rose-500">*</span>
                 </label>
-                <input
-                    type="text"
-                    name="name"
-                    id="name"
-                    value="{{ old('name') }}"
-                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    placeholder="e.g. Nivea, MAC, Fenty Beauty"
-                    required
-                >
-                <p class="mt-1 text-xs text-gray-500">
-                    The slug (URL key) will be generated automatically from this name.
-                </p>
+                <input type="text"
+                       id="name"
+                       name="name"
+                       value="{{ old('name') }}"
+                       placeholder="e.g., CeraVe, La Roche-Posay, Fenty Skin"
+                       required
+                       class="w-full h-10 px-3.5 rounded-lg border border-stone-200 text-sm text-[#111315] placeholder:text-stone-400 focus:border-[#C5A059] focus:ring-2 focus:ring-[#C5A059]/20 outline-none">
+                <p class="text-[11px] text-stone-400 mt-1">A URL-friendly slug will be generated automatically.</p>
             </div>
 
-            {{-- Category --}}
-            <div>
-                <label for="category_id" class="block text-sm font-medium text-gray-700">
-                    Category <span class="text-red-500">*</span>
-                </label>
-                <select
-                    name="category_id"
-                    id="category_id"
-                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    required
-                >
-                    <option value="">Select category…</option>
-                    @foreach($categories as $category)
-                        <option value="{{ $category->id }}"
-                            {{ (int) old('category_id') === $category->id ? 'selected' : '' }}>
-                            {{ $category->name }}
-                        </option>
-                    @endforeach
-                </select>
-                <p class="mt-1 text-xs text-gray-500">
-                    The brand will belong to this product category.
-                </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                    <label for="parent_id" class="block text-xs font-semibold text-[#111315] mb-1.5">
+                        Parent Brand <span class="text-stone-400 font-normal">(Optional)</span>
+                    </label>
+                    <select id="parent_id"
+                            name="parent_id"
+                            class="w-full h-10 px-3 rounded-lg border border-stone-200 bg-white text-sm text-[#111315] focus:border-[#C5A059] focus:ring-2 focus:ring-[#C5A059]/20 outline-none">
+                        <option value="">None — Top-Level Brand</option>
+                        @foreach($brands as $parentBrand)
+                            <option value="{{ $parentBrand->id }}"
+                                    data-category-id="{{ $parentBrand->category_id }}"
+                                    data-category-name="{{ $parentBrand->category?->name ?? 'Unassigned' }}"
+                                    {{ (string) old('parent_id') === (string) $parentBrand->id ? 'selected' : '' }}>
+                                {{ $parentBrand->name }} @if($parentBrand->category) ({{ $parentBrand->category->name }}) @endif
+                            </option>
+                        @endforeach
+                    </select>
+                    <p class="text-[11px] text-stone-400 mt-1">Leave empty for a primary brand house.</p>
+                </div>
+
+                <div>
+                    <label for="category_id" class="block text-xs font-semibold text-[#111315] mb-1.5">
+                        Category <span class="text-rose-500">*</span>
+                    </label>
+                    <select id="category_id"
+                            name="category_id"
+                            required
+                            class="w-full h-10 px-3 rounded-lg border border-stone-200 bg-white text-sm text-[#111315] focus:border-[#C5A059] focus:ring-2 focus:ring-[#C5A059]/20 outline-none transition-colors">
+                        <option value="">Select Category</option>
+                        @foreach($categories as $category)
+                            <option value="{{ $category->id }}" {{ (string) old('category_id') === (string) $category->id ? 'selected' : '' }}>
+                                {{ $category->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <p id="category-inherit-hint" class="hidden text-[11px] text-[#9A7838] font-medium mt-1">
+                        <i class="fas fa-link mr-1"></i>
+                        Synced with parent brand category (<span id="inherited-cat-name"></span>).
+                    </p>
+                </div>
             </div>
+        </div>
 
-            {{-- Parent brand (for sub-brand) --}}
-            <div>
-                <label for="parent_id" class="block text-sm font-medium text-gray-700">
-                    Parent Brand (optional)
-                </label>
-                <select
-                    name="parent_id"
-                    id="parent_id"
-                    class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                >
-                    <option value="">None — top-level brand</option>
-
-                    @php
-                        $grouped = $brands->groupBy(fn($b) => optional($b->category)->name ?? 'Uncategorized');
-                    @endphp
-
-                    @foreach($grouped as $categoryName => $groupBrands)
-                        <optgroup label="{{ $categoryName }}">
-                            @foreach($groupBrands as $parent)
-                                <option value="{{ $parent->id }}"
-                                    {{ (int) old('parent_id') === $parent->id ? 'selected' : '' }}>
-                                    {{ $parent->name }}
-                                </option>
-                            @endforeach
-                        </optgroup>
-                    @endforeach
-                </select>
-                <p class="mt-1 text-xs text-gray-500">
-                    Use this if this brand is a sub-brand of an existing top-level brand in the same category.
-                </p>
-            </div>
-
-            <div class="pt-4 flex items-center justify-end gap-3">
-                <a href="{{ route('admin.brands.index') }}"
-                   class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
-                    Cancel
-                </a>
-
-                <button type="submit"
-                        class="inline-flex items-center px-5 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-                    <i class="fas fa-save mr-2"></i>
-                    Save Brand
-                </button>
-            </div>
-        </form>
-    </div>
+        <div class="px-5 sm:px-6 py-4 bg-[#F7F7F5] border-t border-stone-200/80 flex items-center justify-end gap-2.5">
+            <a href="{{ route('admin.brands.index') }}"
+               class="h-9 px-4 inline-flex items-center rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 transition-colors">
+                Cancel
+            </a>
+            <button type="submit"
+                    class="h-9 px-5 inline-flex items-center gap-1.5 rounded-lg bg-[#111315] hover:bg-zinc-800 text-white text-xs font-medium transition-colors">
+                <i class="fas fa-check text-[11px] text-[#C5A059]"></i>
+                <span>Create Brand</span>
+            </button>
+        </div>
+    </form>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const parentSelect = document.getElementById('parent_id');
+    const categorySelect = document.getElementById('category_id');
+    const hint = document.getElementById('category-inherit-hint');
+    const hintName = document.getElementById('inherited-cat-name');
+
+    function syncParentCategory() {
+        const option = parentSelect.options[parentSelect.selectedIndex];
+        const parentCatId = option?.dataset?.categoryId;
+        const parentCatName = option?.dataset?.categoryName;
+
+        if (parentSelect.value && parentCatId) {
+            categorySelect.value = parentCatId;
+            categorySelect.classList.add('pointer-events-none', 'bg-stone-50', 'text-stone-500');
+            hintName.textContent = parentCatName || 'Parent Category';
+            hint.classList.remove('hidden');
+        } else {
+            categorySelect.classList.remove('pointer-events-none', 'bg-stone-50', 'text-stone-500');
+            hint.classList.add('hidden');
+        }
+    }
+
+    parentSelect.addEventListener('change', syncParentCategory);
+    syncParentCategory();
+});
+</script>
+@endpush

@@ -1,507 +1,412 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Smart Crop Studio - Batch #' . $batch->id)
+@section('title', 'Crop Batch #' . $batch->id)
 
 @push('styles')
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
 <style>
-    /* Custom Scrollbar for the grid */
-    .custom-scrollbar::-webkit-scrollbar {
-        width: 6px;
-    }
-    .custom-scrollbar::-webkit-scrollbar-track {
-        background: #f1f1f1;
-    }
-    .custom-scrollbar::-webkit-scrollbar-thumb {
-        background: #d1d5db;
-        border-radius: 3px;
-    }
-    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-        background: #9ca3af;
-    }
-
-    /* Cropper Container overrides */
-    .cropper-container {
-        border-radius: 0.75rem;
-        overflow: hidden;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-    }
-    
     .cropper-view-box,
     .cropper-face {
-        border-radius: 0; 
+        outline-color: #C5A059;
     }
-    
-    /* Animation for selection */
-    @keyframes pulse-ring {
-        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
-        70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
-        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+    .cropper-line,
+    .cropper-point {
+        background-color: #C5A059;
     }
-    .active-ring {
-        animation: pulse-ring 2s infinite;
+    .cropper-dashed {
+        border-color: rgba(197, 160, 89, 0.55);
     }
 </style>
 @endpush
 
 @section('content')
-<div class="min-h-screen bg-gray-50 py-8">
-    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {{-- Header Section --}}
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-8">
-            <div>
-                <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">
-                    <span class="bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600">
-                        Smart Crop Studio
-                    </span>
-                </h1>
-                <div class="mt-2 flex items-center text-sm text-gray-500">
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 mr-3">
-                        Batch #{{ $batch->id }}
-                    </span>
-                    <span class="flex items-center">
-                        <i class="fas fa-images mr-1.5"></i>
-                        {{ $items->count() }} images total
-                    </span>
-                    <span class="mx-2">•</span>
-                    <span class="flex items-center" id="statusSummary">
-                        Loading status...
-                    </span>
-                </div>
-            </div>
+<div class="space-y-5 pb-8">
 
-            <div class="flex items-center gap-3">
-                <form action="{{ route('admin.bulk-import.crop.auto') }}" method="POST" onsubmit="return confirm('Are you sure? This will skip manual cropping for all remaining images.');">
+    {{-- Top Bar --}}
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white border border-stone-200/90 rounded-xl px-5 py-4">
+        <div>
+            <a href="{{ route('admin.bulk-import.index') }}"
+               class="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-[#111315] transition-colors mb-1">
+                <i class="fas fa-arrow-left text-[10px]"></i>
+                <span>Back to Batches</span>
+            </a>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <h1 class="text-lg sm:text-xl font-display font-bold text-[#111315] tracking-tight">
+                    Crop Studio — Batch #{{ $batch->id }}
+                </h1>
+                <span id="crop-counter-badge"
+                      class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-stone-100 text-stone-700 tabular-nums">
+                    {{ $items->where('status', 'cropped')->count() }} / {{ $totalItems ?? $items->count() }} cropped
+                </span>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            @if($items->where('status', 'uploaded')->count() > 0)
+                <form action="{{ route('admin.bulk-import.crop.auto') }}" method="POST"
+                      onsubmit="return confirm('Auto-optimize and queue all remaining uncropped images for OCR without manual cropping?');">
                     @csrf
                     <input type="hidden" name="batch_id" value="{{ $batch->id }}">
-                    <button type="submit" class="inline-flex items-center px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all shadow-sm">
-                        <i class="fas fa-magic mr-2 text-amber-500"></i>
-                        Auto-Process Remaining
+                    <button type="submit"
+                            class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 transition-colors">
+                        <i class="fas fa-bolt text-[11px] text-[#C5A059]"></i>
+                        <span>Auto-Crop Remaining</span>
                     </button>
                 </form>
-                
-                <a href="{{ route('admin.bulk-import.preview', $batch) }}" class="inline-flex items-center px-5 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 border border-transparent rounded-lg text-sm font-medium text-white hover:from-indigo-700 hover:to-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 shadow-md transition-all">
-                    <span>Review & Finalize</span>
-                    <i class="fas fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
+            @endif
+
+            <a href="{{ route('admin.bulk-import.preview', $batch) }}"
+               class="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#111315] hover:bg-zinc-800 text-white text-xs font-medium transition-colors">
+                <span>Go to Preview &amp; Publish</span>
+                <i class="fas fa-arrow-right text-[11px] text-[#C5A059]"></i>
+            </a>
+        </div>
+    </div>
+
+    {{-- Flash Messages --}}
+    @if(session('success'))
+        <div class="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900">
+            <i class="fas fa-circle-check text-emerald-600"></i>
+            <span>{{ session('success') }}</span>
+        </div>
+    @endif
+
+    @if($items->isEmpty())
+        <div class="bg-white border border-stone-200/90 rounded-xl p-10 text-center space-y-3">
+            <div class="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                <i class="fas fa-check text-lg"></i>
+            </div>
+            <h2 class="text-base font-display font-bold text-[#111315]">All items in this batch have already been queued or processed</h2>
+            <p class="text-xs text-stone-500">Continue to the preview table to inspect OCR results and insert products.</p>
+            <div>
+                <a href="{{ route('admin.bulk-import.preview', $batch) }}"
+                   class="inline-flex items-center gap-2 h-9 px-5 rounded-lg bg-[#111315] text-white text-xs font-medium">
+                    <span>Open Batch Preview</span>
+                    <i class="fas fa-arrow-right text-[11px] text-[#C5A059]"></i>
                 </a>
             </div>
         </div>
+    @else
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
-        {{-- Main Workspace --}}
-        <div class="grid grid-cols-12 gap-8 h-[calc(100vh-220px)] min-h-[600px]">
-            
-            {{-- Left Sidebar: Image Grid --}}
-            <div class="col-span-12 lg:col-span-3 flex flex-col bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-                <div class="p-4 border-b border-gray-100 bg-gray-50/50">
-                    <div class="flex items-center justify-between mb-2">
-                        <h3 class="font-semibold text-gray-900">Gallery</h3>
-                        <span class="text-xs font-medium text-gray-500 bg-white px-2 py-1 rounded border border-gray-200" id="progressCount">0/0 Done</span>
-                    </div>
-                    
-                    {{-- Progress Bar --}}
-                    <div class="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
-                        <div class="bg-green-500 h-1.5 rounded-full transition-all duration-500 ease-out" style="width: 0%" id="progressBar"></div>
-                    </div>
+            {{-- Left Sidebar Queue --}}
+            <div class="lg:col-span-3 bg-white border border-stone-200/90 rounded-xl overflow-hidden">
+                <div class="px-4 py-3 border-b border-stone-100 flex items-center justify-between">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-stone-500">Batch Queue ({{ $items->count() }})</h2>
+                    <span class="text-[11px] text-stone-400">Click to crop</span>
                 </div>
 
-                {{-- Scrollable List --}}
-                <div class="flex-1 overflow-y-auto p-3 custom-scrollbar" id="thumbnailGrid">
-                    <div class="grid grid-cols-2 gap-3">
-                        @foreach($items as $index => $item)
-                        <div class="group relative aspect-square cursor-pointer rounded-xl overflow-hidden border-2 transition-all duration-200 
-                                    {{ $item->status === 'cropped' ? 'border-green-500 opacity-60 hover:opacity-100' : 'border-gray-200 hover:border-blue-400' }}"
-                             data-item-id="{{ $item->id }}"
-                             data-status="{{ $item->status }}"
-                             onclick="selectImage({{ $item->id }}, '/storage/{{ $item->temp_image_path }}', this)">
-                            
-                            <img src="/storage/{{ $item->temp_image_path }}" 
-                                 alt="Img {{ $index + 1 }}" 
-                                 class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
-                            
-                            {{-- Overlay for Status --}}
-                            <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 transition-opacity duration-200 status-overlay
-                                        {{ $item->status === 'cropped' ? 'opacity-100 bg-green-900/20' : 'group-hover:opacity-100' }}">
-                                @if($item->status === 'cropped')
-                                    <div class="bg-green-500 text-white rounded-full p-1.5 shadow-lg transform scale-100">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                                    </div>
-                                @else
-                                    <span class="text-white text-xs font-medium bg-black/50 px-2 py-1 rounded-full backdrop-blur-sm">Edit</span>
-                                @endif
+                <div id="crop-queue-list" class="divide-y divide-stone-100 max-h-[68vh] overflow-y-auto">
+                    @foreach($items as $index => $item)
+                        <button type="button"
+                                data-item-id="{{ $item->id }}"
+                                data-image-url="{{ asset('storage/' . $item->temp_image_path) }}"
+                                data-filename="{{ $item->original_filename }}"
+                                data-status="{{ $item->status }}"
+                                onclick="window.cropStudio?.selectItem({{ $item->id }})"
+                                class="queue-item-btn w-full p-3 flex items-center gap-3 text-left hover:bg-stone-50 transition-colors">
+                            <img src="{{ asset('storage/' . $item->temp_image_path) }}"
+                                 alt="{{ $item->original_filename }}"
+                                 class="w-12 h-12 rounded-lg object-cover border border-stone-200 shrink-0 bg-stone-100">
+                            <div class="min-w-0 flex-1">
+                                <div class="text-xs font-medium text-[#111315] truncate">{{ $item->original_filename }}</div>
+                                <div class="mt-1 flex items-center gap-1.5">
+                                    <span class="status-pill px-1.5 py-0.5 rounded text-[10px] font-semibold {{ $item->status === 'cropped' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800' }}">
+                                        {{ $item->status === 'cropped' ? 'Cropped' : 'Pending' }}
+                                    </span>
+                                    <span class="text-[10px] font-mono text-stone-400">#{{ $index + 1 }}</span>
+                                </div>
                             </div>
-                            
-                            {{-- Index Badge --}}
-                            <span class="absolute top-1 left-1 text-[10px] font-bold text-gray-600 bg-white/90 px-1.5 py-0.5 rounded shadow-sm border border-gray-100">
-                                #{{ $index + 1 }}
-                            </span>
-                        </div>
-                        @endforeach
-                    </div>
+                        </button>
+                    @endforeach
                 </div>
             </div>
 
-            {{-- Right Area: Editor --}}
-            <div class="col-span-12 lg:col-span-9 flex flex-col gap-6">
-                
-                {{-- Editor Card --}}
-                <div class="flex-1 bg-white rounded-2xl shadow-lg border border-gray-200 flex flex-col overflow-hidden relative">
-                    
-                    {{-- Toolbar --}}
-                    <div class="h-16 border-b border-gray-100 flex items-center justify-between px-6 bg-white z-10">
-                        <div class="flex items-center gap-4">
-                            <span class="text-sm font-medium text-gray-500">Aspect Ratio:</span>
-                            <div class="flex bg-gray-100 p-1 rounded-lg">
-                                <button type="button" onclick="setAspectRatio(1)" class="ratio-btn px-3 py-1.5 text-xs font-medium rounded-md text-gray-600 hover:bg-white hover:shadow-sm transition-all focus:outline-none bg-white shadow-sm ring-1 ring-black/5">1:1</button>
-                                <button type="button" onclick="setAspectRatio(4/3)" class="ratio-btn px-3 py-1.5 text-xs font-medium rounded-md text-gray-600 hover:bg-white hover:shadow-sm transition-all focus:outline-none">4:3</button>
-                                <button type="button" onclick="setAspectRatio(16/9)" class="ratio-btn px-3 py-1.5 text-xs font-medium rounded-md text-gray-600 hover:bg-white hover:shadow-sm transition-all focus:outline-none">16:9</button>
-                                <button type="button" onclick="setAspectRatio(NaN)" class="ratio-btn px-3 py-1.5 text-xs font-medium rounded-md text-gray-600 hover:bg-white hover:shadow-sm transition-all focus:outline-none">Free</button>
-                            </div>
-                        </div>
-
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="rotateCrop(-90)" class="p-2 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="Rotate Left">
-                                <i class="fas fa-undo"></i>
-                            </button>
-                            <button type="button" onclick="rotateCrop(90)" class="p-2 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="Rotate Right">
-                                <i class="fas fa-redo"></i>
-                            </button>
-                            <div class="w-px h-6 bg-gray-200 mx-1"></div>
-                            <button type="button" onclick="resetCrop()" class="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Reset">
-                                <i class="fas fa-sync-alt"></i>
-                            </button>
-                        </div>
+            {{-- Main Cropper Stage --}}
+            <div class="lg:col-span-9 bg-white border border-stone-200/90 rounded-xl overflow-hidden">
+                {{-- Controls Bar --}}
+                <div class="px-4 py-3 border-b border-stone-200/80 flex flex-wrap items-center justify-between gap-3 bg-[#F7F7F5]/60">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="px-2 py-0.5 rounded bg-[#111315] text-[#C5A059] text-[10px] font-mono font-semibold" id="active-item-index">#1</span>
+                        <span class="text-xs font-semibold text-[#111315] truncate max-w-[220px]" id="active-filename">—</span>
                     </div>
 
-                    {{-- Canvas Area --}}
-                    <div class="flex-1 bg-slate-100 relative group overflow-hidden flex items-center justify-center p-4">
-                        {{-- Placeholder State --}}
-                        <div id="cropperPlaceholder" class="text-center absolute inset-0 flex flex-col items-center justify-center z-0">
-                            <div class="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-sm mb-4">
-                                <i class="fas fa-crop-alt text-3xl text-indigo-400"></i>
-                            </div>
-                            <h3 class="text-lg font-medium text-gray-900">No Image Selected</h3>
-                            <p class="text-gray-500 mt-1 max-w-xs">Select an image from the gallery on the left to start editing.</p>
-                        </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] text-stone-500 mr-1">Aspect:</span>
+                        <button type="button" data-ratio="NaN" onclick="window.cropStudio?.setAspectRatio(NaN, this)"
+                                class="ratio-btn h-7 px-2.5 rounded-md border border-stone-200 bg-[#111315] text-white text-[11px] font-medium">
+                            Free
+                        </button>
+                        <button type="button" data-ratio="1" onclick="window.cropStudio?.setAspectRatio(1, this)"
+                                class="ratio-btn h-7 px-2.5 rounded-md border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 text-[11px] font-medium">
+                            1:1
+                        </button>
+                        <button type="button" data-ratio="0.75" onclick="window.cropStudio?.setAspectRatio(3/4, this)"
+                                class="ratio-btn h-7 px-2.5 rounded-md border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 text-[11px] font-medium">
+                            3:4
+                        </button>
+                        <button type="button" data-ratio="1.333" onclick="window.cropStudio?.setAspectRatio(4/3, this)"
+                                class="ratio-btn h-7 px-2.5 rounded-md border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 text-[11px] font-medium">
+                            4:3
+                        </button>
 
-                         {{-- Loading State --}}
-                         <div id="imageLoading" class="hidden absolute inset-0 bg-white/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center">
-                            <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-600"></div>
-                            <p class="mt-3 text-sm font-medium text-indigo-600">Loading image...</p>
-                        </div>
+                        <span class="h-4 w-px bg-stone-200 mx-1"></span>
 
-                        {{-- Image Container --}}
-                        <div id="cropperContainer" class="hidden w-full h-full max-h-[65vh]">
-                            <img id="cropImage" src="" alt="To Crop" class="max-w-full block">
-                        </div>
+                        <button type="button" onclick="window.cropStudio?.rotate(-90)" title="Rotate left 90°"
+                                class="w-7 h-7 inline-flex items-center justify-center rounded-md border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs">
+                            <i class="fas fa-rotate-left text-[11px]"></i>
+                        </button>
+                        <button type="button" onclick="window.cropStudio?.rotate(90)" title="Rotate right 90°"
+                                class="w-7 h-7 inline-flex items-center justify-center rounded-md border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs">
+                            <i class="fas fa-rotate-right text-[11px]"></i>
+                        </button>
+                        <button type="button" onclick="window.cropStudio?.reset()" title="Reset crop box"
+                                class="h-7 px-2.5 inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-[11px] font-medium">
+                            <i class="fas fa-arrows-rotate text-[10px]"></i>
+                            <span>Reset</span>
+                        </button>
+                    </div>
+                </div>
+
+                {{-- Canvas Container --}}
+                <div class="relative bg-[#0F1115] min-h-[420px] h-[60vh] flex items-center justify-center overflow-hidden p-4">
+                    <div id="cropperPlaceholder" class="text-center text-stone-400 space-y-2">
+                        <i class="fas fa-crop-simple text-3xl text-[#C5A059]/70"></i>
+                        <p class="text-xs">Select an image from the queue to begin cropping</p>
+                    </div>
+                    <div id="cropperContainer" class="hidden w-full h-full">
+                        <img id="cropImage" src="" alt="Crop workspace" class="block max-w-full max-h-full">
+                    </div>
+                </div>
+
+                {{-- Feedback + Save Bar --}}
+                <div class="px-4 py-3.5 bg-[#F7F7F5] border-t border-stone-200/80 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="window.cropStudio?.prev()"
+                                class="h-9 px-3 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700">
+                            <i class="fas fa-chevron-left text-[10px] mr-1"></i>Prev
+                        </button>
+                        <button type="button" onclick="window.cropStudio?.next()"
+                                class="h-9 px-3 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700">
+                            Next<i class="fas fa-chevron-right text-[10px] ml-1"></i>
+                        </button>
+                        <span class="hidden sm:inline text-[11px] text-stone-400 ml-2">
+                            Shortcut: <kbd class="px-1.5 py-0.5 rounded bg-white border border-stone-200 font-mono text-[10px]">Ctrl + Enter</kbd> to save &amp; advance
+                        </span>
                     </div>
 
-                    {{-- Action Footer --}}
-                    <div class="h-20 border-t border-gray-100 bg-white px-8 flex items-center justify-between">
-                        <div class="text-sm text-gray-500">
-                           <span id="currentImageName" class="font-medium text-gray-900">--</span>
-                        </div>
-                        
-                        <div class="flex gap-4">
-                            <button type="button" id="cropBtn" onclick="saveCrop()" disabled 
-                                    class="px-6 py-2.5 bg-white border border-gray-200 text-gray-700 font-medium rounded-xl hover:bg-gray-50 focus:ring-4 focus:ring-gray-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center">
-                                <i class="fas fa-save mr-2"></i> Save Changes
-                            </button>
-                            
-                            <button type="button" id="nextBtn" onclick="cropAndNext()" disabled 
-                                    class="px-8 py-2.5 bg-indigo-600 text-white font-medium rounded-xl hover:bg-indigo-700 focus:ring-4 focus:ring-indigo-100 transition-all shadow-lg shadow-indigo-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center">
-                                <span>Save & Next</span>
-                                <i class="fas fa-chevron-right ml-2 text-sm"></i>
-                            </button>
-                        </div>
+                    <div class="flex items-center gap-3">
+                        <span id="crop-feedback" class="text-xs font-medium"></span>
+                        <button type="button"
+                                id="save-crop-btn"
+                                onclick="window.cropStudio?.saveCrop()"
+                                class="h-9 px-5 inline-flex items-center gap-2 rounded-lg bg-[#111315] hover:bg-zinc-800 disabled:bg-stone-400 text-white text-xs font-medium transition-colors">
+                            <i class="fas fa-crop-simple text-[11px] text-[#C5A059]"></i>
+                            <span id="save-crop-label">Save Crop &amp; Queue OCR</span>
+                        </button>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
+    @endif
 </div>
+@endsection
 
 @push('scripts')
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
 <script>
-    // State Management
-    let cropper = null;
-    let currentItemId = null;
-    let processedCount = {{ $items->where('status', 'cropped')->count() }};
-    const totalCount = {{ $items->count() }};
-    const itemIds = @json($items->pluck('id'));
+document.addEventListener('DOMContentLoaded', () => {
+    const queueButtons = Array.from(document.querySelectorAll('.queue-item-btn'));
+    if (queueButtons.length === 0) return;
 
-    // DOM Elements
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const saveUrl = @json(route('admin.bulk-import.crop.save'));
+    const totalBatchItems = {{ (int) ($totalItems ?? $items->count()) }};
+
     const els = {
-        progressBar: document.getElementById('progressBar'),
-        progressCount: document.getElementById('progressCount'),
-        statusSummary: document.getElementById('statusSummary'),
-        cropperPlaceholder: document.getElementById('cropperPlaceholder'),
-        cropperContainer: document.getElementById('cropperContainer'),
-        imageLoading: document.getElementById('imageLoading'),
-        cropImage: document.getElementById('cropImage'),
-        cropBtn: document.getElementById('cropBtn'),
-        nextBtn: document.getElementById('nextBtn'),
-        currentImageName: document.getElementById('currentImageName'),
-        ratioBtns: document.querySelectorAll('.ratio-btn')
+        placeholder: document.getElementById('cropperPlaceholder'),
+        container: document.getElementById('cropperContainer'),
+        image: document.getElementById('cropImage'),
+        activeIndex: document.getElementById('active-item-index'),
+        activeFilename: document.getElementById('active-filename'),
+        counterBadge: document.getElementById('crop-counter-badge'),
+        saveBtn: document.getElementById('save-crop-btn'),
+        saveLabel: document.getElementById('save-crop-label'),
+        feedback: document.getElementById('crop-feedback'),
     };
 
-    function updateProgress() {
-        const percentage = totalCount > 0 ? Math.round((processedCount / totalCount) * 100) : 0;
-        els.progressBar.style.width = percentage + '%';
-        els.progressCount.textContent = `${processedCount} / ${totalCount} Done`;
-        
-        const remaining = totalCount - processedCount;
-        els.statusSummary.textContent = remaining === 0 
-            ? 'All images processed!' 
-            : `${remaining} image${remaining !== 1 ? 's' : ''} remaining`;
-        
-        if(remaining === 0) {
-            els.statusSummary.className = 'text-green-600 font-medium flex items-center';
-            els.statusSummary.innerHTML = '<i class="fas fa-check-circle mr-1.5"></i> All Done';
-        }
-    }
+    let cropper = null;
+    let currentItemId = null;
+    let currentAspectRatio = NaN;
+    let isSaving = false;
 
-    function selectImage(itemId, imageUrl, element) {
-        if (itemId === currentItemId) return;
-
-        // UI Updates
-        currentItemId = itemId;
-        
-        // Update Grid Selection
-        document.querySelectorAll('[data-item-id]').forEach(el => {
-            el.classList.remove('ring-4', 'ring-indigo-100', 'border-indigo-500', 'z-10');
-            el.classList.add('border-gray-200');
-        });
-        
-        if (element) {
-            element.classList.remove('border-gray-200');
-            element.classList.add('ring-4', 'ring-indigo-100', 'border-indigo-500', 'z-10');
-            element.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        } else {
-             // Fallback if element not passed directly
-             const el = document.querySelector(`[data-item-id="${itemId}"]`);
-             if(el) {
-                el.classList.remove('border-gray-200');
-                el.classList.add('ring-4', 'ring-indigo-100', 'border-indigo-500', 'z-10');
-             }
-        }
-
-        // Setup Editor
-        els.cropperPlaceholder.classList.add('hidden');
-        els.cropperContainer.classList.add('hidden');
-        els.imageLoading.classList.remove('hidden');
-        els.currentImageName.textContent = `Editing Image #${itemIds.indexOf(itemId) + 1}`;
-        
-        // Destroy prev instance
+    function destroyCropper() {
         if (cropper) {
             cropper.destroy();
             cropper = null;
         }
+    }
 
-        // Load new image
-        els.cropImage.src = imageUrl;
-        
-        // Wait for load
-        els.cropImage.onload = () => {
-            els.imageLoading.classList.add('hidden');
-            els.cropperContainer.classList.remove('hidden');
-            
-            initCropper();
-            
-            els.cropBtn.disabled = false;
-            els.nextBtn.disabled = false;
+    function updateCounter() {
+        const croppedCount = queueButtons.filter(b => b.dataset.status === 'cropped').length;
+        els.counterBadge.textContent = `${croppedCount} / ${totalBatchItems} cropped`;
+    }
+
+    function selectItem(itemId) {
+        const index = queueButtons.findIndex(b => Number(b.dataset.itemId) === Number(itemId));
+        if (index === -1) return;
+
+        const btn = queueButtons[index];
+        currentItemId = Number(itemId);
+
+        queueButtons.forEach(b => b.classList.remove('bg-[#C5A059]/10', 'border-l-2', 'border-[#C5A059]'));
+        btn.classList.add('bg-[#C5A059]/10', 'border-l-2', 'border-[#C5A059]');
+
+        els.activeIndex.textContent = `#${index + 1}`;
+        els.activeFilename.textContent = btn.dataset.filename || 'Image';
+        els.feedback.textContent = '';
+
+        destroyCropper();
+        els.placeholder.classList.add('hidden');
+        els.container.classList.remove('hidden');
+
+        els.image.onload = () => {
+            destroyCropper();
+            cropper = new Cropper(els.image, {
+                viewMode: 1,
+                dragMode: 'move',
+                aspectRatio: currentAspectRatio,
+                autoCropArea: 0.9,
+                restore: false,
+                guides: true,
+                center: true,
+                highlight: false,
+                cropBoxMovable: true,
+                cropBoxResizable: true,
+                toggleDragModeOnDblclick: false,
+            });
         };
+        els.image.src = btn.dataset.imageUrl;
     }
 
-    function initCropper() {
-        cropper = new Cropper(els.cropImage, {
-            viewMode: 1, // Restrict to canvas
-            dragMode: 'move',
-            autoCropArea: 0.8,
-            restore: false,
-            guides: true,
-            center: true,
-            highlight: false,
-            cropBoxMovable: true,
-            cropBoxResizable: true,
-            toggleDragModeOnDblclick: false,
-            responsive: true,
-            background: false, // Cleaner look
-            ready() {
-                // Subtle fade in could go here
+    function setAspectRatio(ratio, buttonEl) {
+        currentAspectRatio = ratio;
+        document.querySelectorAll('.ratio-btn').forEach(btn => {
+            btn.classList.remove('bg-[#111315]', 'text-white');
+            btn.classList.add('bg-white', 'text-stone-700');
+        });
+        if (buttonEl) {
+            buttonEl.classList.remove('bg-white', 'text-stone-700');
+            buttonEl.classList.add('bg-[#111315]', 'text-white');
+        }
+        if (cropper) {
+            cropper.setAspectRatio(ratio);
+        }
+    }
+
+    async function saveCrop() {
+        if (!cropper || !currentItemId || isSaving) return;
+
+        isSaving = true;
+        els.saveBtn.disabled = true;
+        els.saveLabel.textContent = 'Saving & Queuing...';
+        els.feedback.textContent = '';
+
+        try {
+            const canvas = cropper.getCroppedCanvas({
+                maxWidth: 1600,
+                maxHeight: 1600,
+                imageSmoothingEnabled: true,
+                imageSmoothingQuality: 'high',
+            });
+
+            if (!canvas) throw new Error('Unable to read cropped canvas.');
+
+            let dataUrl = canvas.toDataURL('image/webp', 0.9);
+            if (!dataUrl.startsWith('data:image/webp')) {
+                dataUrl = canvas.toDataURL('image/jpeg', 0.92);
             }
-        });
-    }
 
-    function setAspectRatio(ratio) {
-        if (!cropper) return;
-        cropper.setAspectRatio(ratio);
-        
-        // Update Button UI
-        els.ratioBtns.forEach(btn => {
-            btn.classList.remove('bg-white', 'shadow-sm', 'ring-1', 'ring-black/5', 'text-indigo-600');
-            btn.classList.add('text-gray-600');
-        });
-        
-        // Find clicked button (simple check logic or pass event)
-        // For simplicity, we'll just style based on clicked logic if passed or re-implement
-        // A cleaner way is to pass 'this' in HTML: onclick="setAspectRatio(1, this)"
-        // But for now, we'll just reset all visuals. The user sees the crop box change immediately.
-    }
+            const res = await fetch(saveUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                body: JSON.stringify({
+                    item_id: currentItemId,
+                    crop_data: dataUrl,
+                }),
+            });
 
-    function rotateCrop(deg) {
-        if (cropper) cropper.rotate(deg);
-    }
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                throw new Error(json.message || 'Save failed');
+            }
 
-    function resetCrop() {
-        if (cropper) cropper.reset();
-    }
-
-    function saveCrop(callback) {
-        if (!cropper || !currentItemId) return;
-
-        // UI Loading State
-        const originalBtnText = els.nextBtn.innerHTML;
-        els.cropBtn.disabled = true;
-        els.nextBtn.disabled = true;
-        els.nextBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Saving...';
-
-        // Get Data
-        const canvas = cropper.getCroppedCanvas({
-            maxWidth: 1600,
-            maxHeight: 1600,
-            fillColor: '#fff',
-            imageSmoothingEnabled: true,
-            imageSmoothingQuality: 'high',
-        });
-
-        const cropData = canvas.toDataURL('image/webp', 0.90);
-
-        // Send Request
-        fetch('{{ route("admin.bulk-import.crop.save") }}', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': '{{ csrf_token() }}'
-            },
-            body: JSON.stringify({
-                item_id: currentItemId,
-                crop_data: cropData
-            })
-        })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                markAsProcessed(currentItemId);
-                
-                // Success Toast/Notification could go here
-                
-                if (callback) {
-                    callback();
-                } else {
-                    // Reset UI if just saving
-                    encourageNextAction(); 
+            const activeBtn = queueButtons.find(b => Number(b.dataset.itemId) === Number(currentItemId));
+            if (activeBtn) {
+                activeBtn.dataset.status = 'cropped';
+                const pill = activeBtn.querySelector('.status-pill');
+                if (pill) {
+                    pill.className = 'status-pill px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700';
+                    pill.textContent = 'Cropped';
                 }
-            } else {
-                alert('Error processing image: ' + (data.message || 'Unknown error'));
             }
-        })
-        .catch(err => {
-            console.error(err);
-            alert('Network error occurred.');
-        })
-        .finally(() => {
-            els.cropBtn.disabled = false;
-            els.nextBtn.disabled = false;
-            els.nextBtn.innerHTML = originalBtnText;
-        });
-    }
+            updateCounter();
 
-    function markAsProcessed(id) {
-        const card = document.querySelector(`[data-item-id="${id}"]`);
-        if(card && !card.dataset.status.includes('cropped')) {
-            card.dataset.status = 'cropped';
-            card.classList.remove('border-gray-200', 'hover:border-blue-400');
-            card.classList.add('border-green-500', 'opacity-60');
-            
-            // Show Success Icon Overlay
-            const overlay = card.querySelector('.status-overlay');
-            overlay.classList.remove('opacity-0', 'group-hover:opacity-100');
-            overlay.classList.add('opacity-100', 'bg-green-900/20');
-            overlay.innerHTML = `
-                <div class="bg-green-500 text-white rounded-full p-1.5 shadow-lg transform scale-100">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                </div>
-            `;
-            
-            processedCount++;
-            updateProgress();
-        }
-    }
+            els.feedback.className = 'text-xs font-medium text-emerald-700';
+            els.feedback.textContent = 'Saved & OCR queued';
 
-    function cropAndNext() {
-        saveCrop(() => {
-            findAndSelectNext();
-        });
-    }
-
-    function findAndSelectNext() {
-        const currentIndex = itemIds.indexOf(currentItemId);
-        
-        // Search forward
-        for (let i = currentIndex + 1; i < itemIds.length; i++) {
-            const card = document.querySelector(`[data-item-id="${itemIds[i]}"]`);
-            if (card && card.dataset.status !== 'cropped') {
-                card.click();
-                return;
+            // Advance to next pending item cleanly
+            const nextPending = queueButtons.find(b => b.dataset.status !== 'cropped');
+            if (nextPending) {
+                selectItem(nextPending.dataset.itemId);
             }
-        }
-        
-        // Search from start
-        for (let i = 0; i < currentIndex; i++) {
-            const card = document.querySelector(`[data-item-id="${itemIds[i]}"]`);
-            if (card && card.dataset.status !== 'cropped') {
-                card.click();
-                return;
-            }
-        }
-        
-        // If we get here, all images are done
-        if(confirm('All images updated! Go to preview?')) {
-            window.location.href = "{{ route('admin.bulk-import.preview', $batch) }}";
+        } catch (err) {
+            els.feedback.className = 'text-xs font-medium text-rose-600';
+            els.feedback.textContent = err.message || 'Error saving crop';
+        } finally {
+            isSaving = false;
+            els.saveBtn.disabled = false;
+            els.saveLabel.textContent = 'Save Crop & Queue OCR';
         }
     }
-    
-    function encourageNextAction() {
-        // Optional: Visual cue to click Next
+
+    function prev() {
+        const idx = queueButtons.findIndex(b => Number(b.dataset.itemId) === Number(currentItemId));
+        if (idx > 0) selectItem(queueButtons[idx - 1].dataset.itemId);
     }
 
-    // Initialization
-    document.addEventListener('DOMContentLoaded', () => {
-        updateProgress();
-        
-        // Select first pending image
-        const firstPending = document.querySelector('[data-item-id][data-status="uploaded"]');
-        if (firstPending) {
-            firstPending.click();
-        } else {
-            // Or just the first one if all done (re-editing)
-            const first = document.querySelector('[data-item-id]');
-            if(first) first.click();
+    function next() {
+        const idx = queueButtons.findIndex(b => Number(b.dataset.itemId) === Number(currentItemId));
+        if (idx !== -1 && idx < queueButtons.length - 1) {
+            selectItem(queueButtons[idx + 1].dataset.itemId);
         }
-    });
+    }
 
-    // Keyboard Shortcuts
+    window.cropStudio = {
+        selectItem,
+        setAspectRatio,
+        rotate: (deg) => cropper && cropper.rotate(deg),
+        reset: () => cropper && cropper.reset(),
+        saveCrop,
+        prev,
+        next,
+    };
+
     document.addEventListener('keydown', (e) => {
-        if (!cropper) return;
-        
-        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        if (e.ctrlKey && e.key === 'Enter') {
             e.preventDefault();
-            cropAndNext();
+            saveCrop();
         }
     });
 
+    const firstPending = queueButtons.find(b => b.dataset.status !== 'cropped') || queueButtons[0];
+    if (firstPending) {
+        selectItem(firstPending.dataset.itemId);
+    }
+});
 </script>
 @endpush
-@endsection

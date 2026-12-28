@@ -11,22 +11,74 @@ class BrandController extends Controller
 {
     public function index(Request $request)
     {
-        $search = trim((string) $request->input('search'));
+        $search     = trim((string) $request->input('search'));
+        $categoryId = $request->input('category_id');
+        $hierarchy  = (string) $request->input('hierarchy');
+        $sort       = (string) $request->input('sort', 'name_asc');
+
+        $stats = [
+            'total'         => Brand::count(),
+            'top_level'     => Brand::whereNull('parent_id')->count(),
+            'sub_brands'    => Brand::whereNotNull('parent_id')->count(),
+            'with_products' => Brand::has('products')->count(),
+        ];
+
+        $categories = Category::orderBy('name')->get();
 
         $query = Brand::with(['category', 'parent'])
-            ->orderBy('name');
+            ->withCount(['products', 'children'])
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('name', 'like', '%' . $search . '%')
+                        ->orWhere('slug', 'like', '%' . $search . '%')
+                        ->orWhereHas('category', fn ($cq) => $cq->where('name', 'like', '%' . $search . '%'))
+                        ->orWhereHas('parent', fn ($pq) => $pq->where('name', 'like', '%' . $search . '%'));
 
-        if ($search !== '') {
-            $query->where('name', 'like', '%' . $search . '%');
+                    if (ctype_digit($search)) {
+                        $sub->orWhere('id', (int) $search);
+                    }
+                });
+            })
+            ->when(!empty($categoryId), fn ($q) => $q->where('category_id', (int) $categoryId))
+            ->when($hierarchy === 'top_level', fn ($q) => $q->whereNull('parent_id'))
+            ->when($hierarchy === 'sub_brand', fn ($q) => $q->whereNotNull('parent_id'));
+
+        switch ($sort) {
+            case 'name_desc':
+                $query->orderByDesc('name');
+                break;
+            case 'products_desc':
+                $query->orderByDesc('products_count')->orderBy('name');
+                break;
+            case 'children_desc':
+                $query->orderByDesc('children_count')->orderBy('name');
+                break;
+            case 'latest':
+                $query->latest();
+                break;
+            case 'oldest':
+                $query->oldest();
+                break;
+            case 'name_asc':
+            default:
+                $query->orderBy('name');
+                break;
         }
 
         /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator $brands */
         $brands = $query->paginate(15)->withQueryString();
-
-        // Row start for numbering (same as categories page)
         $rowStart = ($brands->currentPage() - 1) * $brands->perPage();
 
-        return view('admin.brands.index', compact('brands', 'search', 'rowStart'));
+        return view('admin.brands.index', compact(
+            'brands',
+            'categories',
+            'stats',
+            'search',
+            'categoryId',
+            'hierarchy',
+            'sort',
+            'rowStart'
+        ));
     }
 
     public function create()
@@ -65,10 +117,12 @@ class BrandController extends Controller
 
     public function edit(Brand $brand)
     {
+        $brand->loadCount(['products', 'children']);
         $categories = Category::orderBy('name')->get();
 
         // Possible parents: top-level brands (any category), except itself
-        $possibleParents = Brand::topLevel()
+        $possibleParents = Brand::with('category')
+            ->topLevel()
             ->where('id', '!=', $brand->id)
             ->orderBy('name')
             ->get();
@@ -120,5 +174,30 @@ class BrandController extends Controller
         return redirect()
             ->route('admin.brands.index')
             ->with('success', 'Brand deleted successfully.');
+    }
+
+    public function bulkAction(Request $request)
+    {
+        $validated = $request->validate([
+            'action' => ['required', 'in:delete'],
+            'ids'    => ['required', 'array', 'min:1'],
+            'ids.*'  => ['integer', 'exists:brands,id'],
+        ]);
+
+        $brands = Brand::whereIn('id', $validated['ids'])->get();
+        $brandIds = $brands->pluck('id')->all();
+
+        // Detach any sub-brands referencing brands being deleted
+        Brand::whereIn('parent_id', $brandIds)->update(['parent_id' => null]);
+
+        $deleted = 0;
+        foreach ($brands as $brand) {
+            $brand->delete();
+            $deleted++;
+        }
+
+        return redirect()
+            ->route('admin.brands.index')
+            ->with('success', "{$deleted} brand(s) deleted successfully.");
     }
 }

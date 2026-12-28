@@ -1,96 +1,69 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Edit Category')
+@section('title', 'Edit Category — ' . $category->name)
 
 @section('content')
-<div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8">
-
-    {{-- Page header --}}
-    <div class="mb-8">
-        <h1 class="text-2xl font-bold text-gray-900 flex items-center">
-            <i class="fas fa-edit text-yellow-600 mr-3"></i>
-            Edit Category
-        </h1>
-        <p class="mt-1 text-sm text-gray-600">
-            Update the category name.
-        </p>
+<div class="max-w-xl mx-auto space-y-6 pb-8">
+    <div class="flex items-center justify-between bg-white border border-stone-200/90 rounded-xl px-5 py-4">
+        <div>
+            <h1 class="text-lg font-display font-bold text-[#111315]">Edit Category</h1>
+            <p class="text-xs text-stone-500 mt-0.5 tabular-nums">
+                {{ $category->products_count }} products · {{ $category->brands_count }} brands · <span class="font-mono">/category/{{ $category->slug }}</span>
+            </p>
+        </div>
+        <a href="{{ route('admin.categories.index') }}" class="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg border border-stone-200 text-xs font-medium text-stone-700 hover:bg-stone-50">
+            <i class="fas fa-arrow-left text-[11px]"></i> Back
+        </a>
     </div>
 
-    {{-- Flash success (only shows if you redirect back here after update with ->with('success', ...)) --}}
     @if(session('success'))
-        <div class="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg mb-6 flex items-center">
-            <i class="fas fa-check-circle mr-2"></i>
-            {{ session('success') }}
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900">{{ session('success') }}</div>
+    @endif
+    @if($errors->any())
+        <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
+            <ul class="list-disc list-inside space-y-0.5">
+                @foreach($errors->all() as $err)<li>{{ $err }}</li>@endforeach
+            </ul>
         </div>
     @endif
 
-    {{-- Update Category Card --}}
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <form action="{{ route('admin.categories.update', $category->id) }}"
-              method="POST"
-              class="space-y-6">
+    <div class="bg-white border border-stone-200/90 rounded-xl p-6">
+        <form action="{{ route('admin.categories.update', $category->id) }}" method="POST" class="space-y-5">
             @csrf
             @method('PUT')
 
-            {{-- Category Name --}}
             <div>
-                <label for="name" class="block text-sm font-medium text-gray-700">
-                    Category Name <span class="text-red-500">*</span>
+                <label for="name" class="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 mb-1.5">
+                    Category Name <span class="text-rose-500">*</span>
                 </label>
-
-                <input
-                    type="text"
-                    name="name"
-                    id="name"
-                    value="{{ old('name', $category->name) }}"
-                    required
-                    class="mt-1 block w-full border border-gray-300 rounded-lg px-3 py-2 shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    placeholder="Category name"
-                >
-
-                @error('name')
-                    <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
-                @enderror
+                <input type="text" name="name" id="name" value="{{ old('name', $category->name) }}" required
+                       class="w-full h-10 px-3 text-xs border border-stone-200 rounded-lg focus:outline-none focus:border-[#C5A059]">
             </div>
 
-            {{-- Actions: Cancel + Save --}}
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-4 border-t border-gray-200">
-
-                <div class="flex items-center justify-end gap-3 w-full sm:w-auto">
-                    <a href="{{ route('admin.categories.index') }}"
-                       class="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors">
-                        <i class="fas fa-arrow-left mr-2"></i>
-                        Cancel
-                    </a>
-
-                    <button type="submit"
-                            class="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium">
-                        <i class="fas fa-save mr-2"></i>
-                        Update Category
-                    </button>
+            <div class="flex items-center justify-between pt-4 border-t border-stone-100">
+                <a href="{{ route('admin.products.index', ['category_id' => $category->id]) }}" class="text-xs font-medium text-[#A98643] hover:underline">
+                    View {{ $category->products_count }} products →
+                </a>
+                <div class="flex gap-2.5">
+                    <a href="{{ route('admin.categories.index') }}" class="h-9 px-4 inline-flex items-center rounded-lg border border-stone-200 text-xs font-medium text-stone-700 hover:bg-stone-50">Cancel</a>
+                    <button type="submit" class="h-9 px-5 rounded-lg bg-[#111315] hover:bg-zinc-800 text-white text-xs font-semibold">Save Changes</button>
                 </div>
             </div>
         </form>
     </div>
 
-    {{-- Danger Zone: Delete --}}
-    <div class="bg-white rounded-lg shadow-sm border border-red-200 mt-8 p-6">
-        <div class="flex items-start justify-between flex-col sm:flex-row sm:items-center">
-
-            <form action="{{ route('admin.categories.destroy', $category->id) }}"
-                  method="POST"
-                  onsubmit="return confirm('Delete this category permanently?');">
-                @csrf
-                @method('DELETE')
-
-                <button type="submit"
-                        class="inline-flex items-center px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors font-medium">
-                    <i class="fas fa-trash mr-2"></i>
-                    Delete Category
-                </button>
-            </form>
+    <div class="bg-white border border-rose-200/80 rounded-xl p-5 flex items-center justify-between gap-4">
+        <div>
+            <div class="text-xs font-semibold text-rose-700">Delete Category</div>
+            <div class="text-[11px] text-stone-500">Removes this category from the catalog.</div>
         </div>
+        <form action="{{ route('admin.categories.destroy', $category->id) }}" method="POST" onsubmit="return confirm('Delete this category permanently?');">
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="px-3.5 py-2 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-xs font-semibold transition-colors">
+                Delete
+            </button>
+        </form>
     </div>
-
 </div>
 @endsection

@@ -324,19 +324,23 @@ Route::middleware(['auth', 'admin'])
             Route::post('/crop/auto', [\App\Http\Controllers\Admin\BulkImageImportController::class, 'cropAllAuto'])->name('crop.auto');
             Route::get('/{batch}/preview', [\App\Http\Controllers\Admin\BulkImageImportController::class, 'preview'])->name('preview');
             Route::patch('/items/{item}', [\App\Http\Controllers\Admin\BulkImageImportController::class, 'updateItem'])->name('items.update');
+            Route::delete('/items/{item}', [\App\Http\Controllers\Admin\BulkImageImportController::class, 'destroyItem'])->name('items.destroy');
             Route::get('/{batch}/progress', [\App\Http\Controllers\Admin\BulkImageImportController::class, 'batchProgress'])->name('progress');
             Route::post('/{batch}/insert', [\App\Http\Controllers\Admin\BulkImageImportController::class, 'insertAll'])->name('insert');
             Route::delete('/{batch}', [\App\Http\Controllers\Admin\BulkImageImportController::class, 'destroy'])->name('destroy');
         });
 
         // Admin Brands (slug-based, no show)
+        Route::post('/brands/bulk', [AdminBrandController::class, 'bulkAction'])->name('admin.brands.bulk');
         Route::resource('brands', AdminBrandController::class)
             ->scoped(['brand' => 'slug'])
             ->except(['show'])
             ->names('admin.brands');
 
         // Admin Categories CRUD
+        Route::post('/categories/bulk', [\App\Http\Controllers\Admin\CategoryController::class, 'bulkAction'])->name('admin.categories.bulk');
         Route::resource('categories', \App\Http\Controllers\Admin\CategoryController::class)
+            ->except(['show'])
             ->names('admin.categories');
 
         // Admin Coupons

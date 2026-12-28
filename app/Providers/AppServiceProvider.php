@@ -31,6 +31,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot()
     {
         View::composer('*', function ($view) {
+            if (array_key_exists('categories', $view->getData())) {
+                return;
+            }
+
             try {
                 if (\Illuminate\Support\Facades\Schema::hasTable('categories')) {
                     $categories = Category::all();

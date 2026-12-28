@@ -23,12 +23,30 @@ class BulkImageImportController extends Controller
      */
     public function index()
     {
-        $batches = BulkImportBatch::where('user_id', Auth::id())
+        $batches = BulkImportBatch::with('user')
+            ->withCount([
+                'items as ready_items_count' => fn ($q) => $q->where('status', 'ready'),
+                'items as inserted_items_count' => fn ($q) => $q->where('status', 'inserted'),
+                'items as failed_items_count' => fn ($q) => $q->where('status', 'failed'),
+            ])
+            ->where('user_id', Auth::id())
             ->orderBy('created_at', 'desc')
-            ->take(10)
+            ->take(12)
             ->get();
 
-        return view('admin.bulk-import.index', compact('batches'));
+        $allUserBatches = BulkImportBatch::where('user_id', Auth::id());
+        $stats = [
+            'total_batches' => (clone $allUserBatches)->count(),
+            'total_images' => (int) (clone $allUserBatches)->sum('total_images'),
+            'ready_items' => BulkImportItem::whereHas('batch', fn ($q) => $q->where('user_id', Auth::id()))
+                ->where('status', 'ready')
+                ->count(),
+            'inserted_items' => BulkImportItem::whereHas('batch', fn ($q) => $q->where('user_id', Auth::id()))
+                ->where('status', 'inserted')
+                ->count(),
+        ];
+
+        return view('admin.bulk-import.index', compact('batches', 'stats'));
     }
 
     /**
@@ -71,8 +89,9 @@ class BulkImageImportController extends Controller
     public function cropPage(BulkImportBatch $batch)
     {
         $items = $batch->items()->whereIn('status', ['uploaded', 'cropped'])->get();
-        
-        return view('admin.bulk-import.crop', compact('batch', 'items'));
+        $totalItems = $batch->items()->count();
+
+        return view('admin.bulk-import.crop', compact('batch', 'items', 'totalItems'));
     }
 
     /**
@@ -220,10 +239,10 @@ class BulkImageImportController extends Controller
      */
     public function preview(BulkImportBatch $batch)
     {
-        $items = $batch->items()->orderBy('id')->get();
+        $items = $batch->items()->with('product:id,slug,name')->orderBy('id')->get();
         $categories = Category::orderBy('name')->get();
         $brands = Brand::orderBy('name')->get();
-        
+
         return view('admin.bulk-import.preview', compact('batch', 'items', 'categories', 'brands'));
     }
 
@@ -248,15 +267,49 @@ class BulkImageImportController extends Controller
             'standard_price' => $request->standard_price,
             'category_id' => $request->category_id,
             'brand_id' => $request->brand_id,
-            'stock' => $request->stock ?? 10,
+            'stock' => $request->filled('stock') ? (int) $request->stock : ($item->stock ?? 10),
             'description' => $request->description ?? $request->parsed_name,
             'status' => 'ready',
+            'error_message' => null,
         ]);
 
         return response()->json([
             'success' => true,
             'message' => 'Item updated successfully',
+            'item' => $item->fresh(),
         ]);
+    }
+
+    /**
+     * Delete a single item from a batch
+     */
+    public function destroyItem(Request $request, BulkImportItem $item)
+    {
+        if ($item->temp_image_path) {
+            Storage::disk('public')->delete($item->temp_image_path);
+        }
+
+        if ($item->cropped_image_path && !$item->product_id) {
+            Storage::disk('public')->delete($item->cropped_image_path);
+        }
+
+        $batch = $item->batch;
+        $item->delete();
+
+        $remaining = $batch ? $batch->items()->count() : 0;
+        if ($batch) {
+            $batch->update(['total_images' => $remaining]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Item removed from batch.',
+                'remaining' => $remaining,
+            ]);
+        }
+
+        return back()->with('success', 'Item removed from batch.');
     }
 
     /**
@@ -312,8 +365,11 @@ class BulkImageImportController extends Controller
                     continue;
                 }
 
-                if (empty($item->express_price) || $item->express_price <= 0) {
-                    $item->markAsFailed('Valid express price is required');
+                $hasExpress = !empty($item->express_price) && (float) $item->express_price > 0;
+                $hasStandard = !empty($item->standard_price) && (float) $item->standard_price > 0;
+
+                if (!$hasExpress && !$hasStandard) {
+                    $item->markAsFailed('At least one valid price (Express or Standard) is required');
                     $failedCount++;
                     continue;
                 }
@@ -328,28 +384,29 @@ class BulkImageImportController extends Controller
 
                 // Determine shipping type based on prices
                 $shippingType = 'express_only';
-                
-                if ($item->standard_price && $item->standard_price > 0) {
-                     // If express price is explicitly higher, it's 'both'
-                     // Otherwise (if equal or user didn't change it), allow 'standard_only'
-                     if ($item->express_price > $item->standard_price) {
-                         $shippingType = 'both';
-                     } else {
-                         $shippingType = 'standard_only';
-                     }
+
+                if ($hasStandard && $hasExpress) {
+                    // If express price is explicitly higher, enable both; otherwise default to standard_only
+                    if ((float) $item->express_price > (float) $item->standard_price) {
+                        $shippingType = 'both';
+                    } else {
+                        $shippingType = 'standard_only';
+                    }
+                } elseif ($hasStandard) {
+                    $shippingType = 'standard_only';
                 }
 
                 // Create product
                 $product = Product::create([
                     'name' => $item->parsed_name,
                     'description' => $item->description ?? $item->parsed_name,
-                    'express_price' => $item->express_price,
-                    'standard_price' => $item->standard_price,
+                    'express_price' => $hasExpress ? $item->express_price : null,
+                    'standard_price' => $hasStandard ? $item->standard_price : null,
                     'shipping_type' => $shippingType,
                     'stock' => $item->stock ?? $defaultStock,
                     'category_id' => $categoryId,
                     'brand_id' => $item->brand_id ?? $defaultBrandId,
-                    'images' => [$item->cropped_image_path],
+                    'images' => array_values(array_filter([$item->cropped_image_path])),
                 ]);
 
                 $item->markAsInserted($product->id);
@@ -362,9 +419,14 @@ class BulkImageImportController extends Controller
             }
         }
 
-        $message = "Successfully inserted {$insertedCount} products.";
+        if ($insertedCount === 0 && $failedCount > 0) {
+            return redirect()->route('admin.bulk-import.preview', $batch->id)
+                ->with('error', "No products were created ({$failedCount} item(s) had validation errors).");
+        }
+
+        $message = "Successfully inserted {$insertedCount} product(s).";
         if ($failedCount > 0) {
-            $message .= " {$failedCount} items failed.";
+            $message .= " {$failedCount} item(s) failed — inspect the batch preview to fix remaining rows.";
         }
 
         return redirect()->route('admin.products.index')

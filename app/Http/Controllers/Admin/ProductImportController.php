@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Imports\ProductsImport;
+use App\Models\Brand;
+use App\Models\Category;
+use App\Models\Product;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -15,7 +18,11 @@ class ProductImportController extends Controller
      */
     public function showForm()
     {
-        return view('admin.products.import');
+        $categories = Category::orderBy('name')->get(['id', 'name', 'slug']);
+        $brands = Brand::with('category:id,name')->orderBy('name')->get(['id', 'name', 'slug', 'category_id']);
+        $totalProducts = Product::count();
+
+        return view('admin.products.import', compact('categories', 'brands', 'totalProducts'));
     }
 
     /**
