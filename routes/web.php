@@ -344,11 +344,15 @@ Route::middleware(['auth', 'admin'])
             ->names('admin.categories');
 
         // Admin Coupons
+        Route::post('/coupons/bulk', [\App\Http\Controllers\Admin\CouponController::class, 'bulkAction'])->name('admin.coupons.bulk');
+        Route::post('/coupons/{coupon}/toggle', [\App\Http\Controllers\Admin\CouponController::class, 'toggle'])->name('admin.coupons.toggle');
         Route::resource('coupons', \App\Http\Controllers\Admin\CouponController::class)
             ->except(['show'])
             ->names('admin.coupons');
         
         // Admin Banners
+        Route::post('/banners/bulk', [\App\Http\Controllers\Admin\BannerController::class, 'bulkAction'])->name('admin.banners.bulk');
+        Route::post('/banners/{banner}/toggle', [\App\Http\Controllers\Admin\BannerController::class, 'toggle'])->name('admin.banners.toggle');
         Route::resource('banners', \App\Http\Controllers\Admin\BannerController::class)
             ->except(['show'])
             ->names('admin.banners');
@@ -361,6 +365,9 @@ Route::middleware(['auth', 'admin'])
 
         // Admin Newsletter
         Route::get('/newsletter', [\App\Http\Controllers\Admin\NewsletterController::class, 'index'])->name('admin.newsletter.index');
+        Route::post('/newsletter/subscribers', [\App\Http\Controllers\Admin\NewsletterController::class, 'store'])->name('admin.newsletter.store');
+        Route::get('/newsletter/export', [\App\Http\Controllers\Admin\NewsletterController::class, 'exportCsv'])->name('admin.newsletter.export');
+        Route::post('/newsletter/bulk', [\App\Http\Controllers\Admin\NewsletterController::class, 'bulkAction'])->name('admin.newsletter.bulk');
         Route::get('/newsletter/send', [\App\Http\Controllers\Admin\NewsletterController::class, 'create'])->name('admin.newsletter.create');
         Route::post('/newsletter/send', [\App\Http\Controllers\Admin\NewsletterController::class, 'send'])->name('admin.newsletter.send');
         Route::delete('/newsletter/{id}', [\App\Http\Controllers\Admin\NewsletterController::class, 'destroy'])->name('admin.newsletter.destroy');

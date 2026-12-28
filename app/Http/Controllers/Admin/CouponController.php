@@ -5,23 +5,96 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Coupon;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class CouponController extends Controller
 {
     /**
-     * Display all coupons
+     * Display coupons with KPI metrics, filters, sorting, and usage counts.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $coupons = Coupon::withCount('usages')
-            ->latest()
-            ->paginate(20);
+        $search = trim((string) $request->input('search'));
+        $status = (string) $request->input('status');
+        $type   = (string) $request->input('type');
+        $sort   = (string) $request->input('sort', 'latest');
+        $now    = now();
 
-        return view('admin.coupons.index', compact('coupons'));
+        $all = Coupon::withCount('usages')->get([
+            'id',
+            'is_active',
+            'starts_at',
+            'expires_at',
+            'usage_limit',
+            'times_used',
+        ]);
+
+        $stats = [
+            'total' => $all->count(),
+            'active' => $all->filter(function ($c) use ($now) {
+                if (!$c->is_active) return false;
+                if ($c->starts_at && $c->starts_at->gt($now)) return false;
+                if ($c->expires_at && $c->expires_at->lt($now)) return false;
+                $used = max((int) ($c->usages_count ?? 0), (int) ($c->times_used ?? 0));
+                if ($c->usage_limit && $used >= $c->usage_limit) return false;
+                return true;
+            })->count(),
+            'scheduled' => $all->filter(fn ($c) => $c->is_active && $c->starts_at && $c->starts_at->gt($now))->count(),
+            'expired' => $all->filter(fn ($c) => $c->expires_at && $c->expires_at->lt($now))->count(),
+            'redemptions' => $all->sum(fn ($c) => max((int) ($c->usages_count ?? 0), (int) ($c->times_used ?? 0))),
+        ];
+
+        $query = Coupon::withCount('usages')
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('code', 'like', '%' . $search . '%')
+                        ->orWhere('description', 'like', '%' . $search . '%');
+                });
+            })
+            ->when(in_array($type, ['percentage', 'fixed', 'free_shipping'], true), function ($q) use ($type) {
+                $q->where('type', $type);
+            })
+            ->when($status === 'active', function ($q) use ($now) {
+                $q->where('is_active', true)
+                    ->where(fn ($w) => $w->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
+                    ->where(fn ($w) => $w->whereNull('expires_at')->orWhere('expires_at', '>=', $now));
+            })
+            ->when($status === 'scheduled', fn ($q) => $q->where('is_active', true)->whereNotNull('starts_at')->where('starts_at', '>', $now))
+            ->when($status === 'expired', fn ($q) => $q->whereNotNull('expires_at')->where('expires_at', '<', $now))
+            ->when($status === 'inactive', fn ($q) => $q->where('is_active', false));
+
+        switch ($sort) {
+            case 'code_asc':
+                $query->orderBy('code');
+                break;
+            case 'most_used':
+                $query->orderByDesc('usages_count')->orderByDesc('times_used');
+                break;
+            case 'expiring_soon':
+                $query->orderByRaw('CASE WHEN expires_at IS NULL THEN 1 ELSE 0 END ASC')
+                    ->orderBy('expires_at', 'asc');
+                break;
+            case 'latest':
+            default:
+                $query->latest();
+                break;
+        }
+
+        /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator $coupons */
+        $coupons = $query->paginate(12)->withQueryString();
+
+        return view('admin.coupons.index', compact(
+            'coupons',
+            'stats',
+            'search',
+            'status',
+            'type',
+            'sort'
+        ));
     }
 
     /**
-     * Show create form
+     * Show create form.
      */
     public function create()
     {
@@ -29,88 +102,142 @@ class CouponController extends Controller
     }
 
     /**
-     * Store new coupon
+     * Store new coupon.
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'code' => 'required|unique:coupons|max:50',
-            'type' => 'required|in:percentage,fixed,free_shipping',
-            'value' => 'required|numeric|min:0',
-            'min_order_amount' => 'nullable|numeric|min:0',
-            'max_discount' => 'nullable|numeric|min:0',
-            'usage_limit' => 'nullable|integer|min:1',
-            'usage_limit_per_user' => 'required|integer|min:1',
-            'starts_at' => 'nullable|date',
-            'expires_at' => 'nullable|date|after:starts_at',
-            'is_active' => 'boolean',
-            'description' => 'nullable|string|max:500',
-        ]);
-
-        // Convert code to uppercase
-        $validated['code'] = strtoupper($validated['code']);
+        $validated = $this->validateCoupon($request);
 
         Coupon::create($validated);
 
         return redirect()->route('admin.coupons.index')
-            ->with('success', 'Coupon created successfully!');
+            ->with('success', "Coupon {$validated['code']} created successfully.");
     }
 
     /**
-     * Show edit form
+     * Show edit form.
      */
     public function edit(Coupon $coupon)
     {
-        return view('admin.coupons.edit', compact('coupon'));
+        $coupon->loadCount('usages');
+
+        try {
+            $recentUsages = $coupon->usages()->with('user:id,name,email')->latest()->take(8)->get();
+        } catch (\Throwable $e) {
+            $recentUsages = collect();
+        }
+
+        return view('admin.coupons.edit', compact('coupon', 'recentUsages'));
     }
 
     /**
-     * Update coupon
+     * Update coupon.
      */
     public function update(Request $request, Coupon $coupon)
     {
-        $validated = $request->validate([
-            'code' => 'required|max:50|unique:coupons,code,' . $coupon->id,
-            'type' => 'required|in:percentage,fixed,free_shipping',
-            'value' => 'required|numeric|min:0',
-            'min_order_amount' => 'nullable|numeric|min:0',
-            'max_discount' => 'nullable|numeric|min:0',
-            'usage_limit' => 'nullable|integer|min:1',
-            'usage_limit_per_user' => 'required|integer|min:1',
-            'starts_at' => 'nullable|date',
-            'expires_at' => 'nullable|date|after:starts_at',
-            'is_active' => 'boolean',
-            'description' => 'nullable|string|max:500',
-        ]);
-
-        $validated['code'] = strtoupper($validated['code']);
+        $validated = $this->validateCoupon($request, $coupon);
 
         $coupon->update($validated);
 
         return redirect()->route('admin.coupons.index')
-            ->with('success', 'Coupon updated successfully!');
+            ->with('success', "Coupon {$coupon->code} updated successfully.");
     }
 
     /**
-     * Delete coupon
+     * Delete coupon.
      */
     public function destroy(Coupon $coupon)
     {
+        $code = $coupon->code;
         $coupon->delete();
 
         return redirect()->route('admin.coupons.index')
-            ->with('success', 'Coupon deleted successfully!');
+            ->with('success', "Coupon {$code} deleted successfully.");
     }
 
     /**
-     * Toggle active status
+     * Toggle active status.
      */
     public function toggle(Coupon $coupon)
     {
         $coupon->update(['is_active' => !$coupon->is_active]);
 
-        $status = $coupon->is_active ? 'activated' : 'deactivated';
+        $status = $coupon->is_active ? 'activated' : 'paused';
 
-        return back()->with('success', "Coupon {$status} successfully!");
+        return back()->with('success', "Coupon {$coupon->code} {$status} successfully.");
+    }
+
+    /**
+     * Bulk activate, deactivate, or delete coupons.
+     */
+    public function bulkAction(Request $request)
+    {
+        $validated = $request->validate([
+            'action' => ['required', 'in:activate,deactivate,delete'],
+            'ids'    => ['required', 'array', 'min:1'],
+            'ids.*'  => ['integer', 'exists:coupons,id'],
+        ]);
+
+        $query = Coupon::whereIn('id', $validated['ids']);
+        $count = count($validated['ids']);
+
+        if ($validated['action'] === 'activate') {
+            $query->update(['is_active' => true]);
+            return back()->with('success', "{$count} coupon(s) activated.");
+        }
+
+        if ($validated['action'] === 'deactivate') {
+            $query->update(['is_active' => false]);
+            return back()->with('success', "{$count} coupon(s) paused.");
+        }
+
+        $query->delete();
+        return back()->with('success', "{$count} coupon(s) deleted.");
+    }
+
+    /**
+     * Shared validation and payload normalization for store & update.
+     */
+    private function validateCoupon(Request $request, ?Coupon $coupon = null): array
+    {
+        $validated = $request->validate([
+            'code' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('coupons', 'code')->ignore($coupon?->id),
+            ],
+            'type' => ['required', 'in:percentage,fixed,free_shipping'],
+            'value' => [
+                Rule::requiredIf($request->input('type') !== 'free_shipping'),
+                'nullable',
+                'numeric',
+                'min:0',
+                Rule::when($request->input('type') === 'percentage', ['max:100']),
+            ],
+            'min_order_amount'     => ['nullable', 'numeric', 'min:0'],
+            'max_discount'         => ['nullable', 'numeric', 'min:0'],
+            'usage_limit'          => ['nullable', 'integer', 'min:1'],
+            'usage_limit_per_user' => ['required', 'integer', 'min:1'],
+            'starts_at'            => ['nullable', 'date'],
+            'expires_at'           => [
+                'nullable',
+                'date',
+                Rule::when($request->filled('starts_at'), ['after:starts_at']),
+            ],
+            'description'          => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $validated['code']      = strtoupper(trim($validated['code']));
+        $validated['is_active'] = $request->boolean('is_active');
+        $validated['value']     = $validated['type'] === 'free_shipping'
+            ? 0
+            : (float) ($validated['value'] ?? 0);
+
+        if ($validated['type'] !== 'percentage') {
+            $validated['max_discount'] = null;
+        }
+
+        return $validated;
     }
 }
