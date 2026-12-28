@@ -52,4 +52,20 @@ $app->singleton(
 |
 */
 
+$configCache = $app->getCachedConfigPath();
+if (PHP_SAPI !== 'cli' && is_file($configCache)) {
+    $servicesHash = @md5_file(__DIR__ . '/../config/services.php') ?: '';
+    $envHash      = is_file(__DIR__ . '/../.env') ? (@md5_file(__DIR__ . '/../.env') ?: '') : '';
+    $stampPath    = __DIR__ . '/../storage/framework/cache/config_manifest.hash';
+    $expectedCfg  = $servicesHash . ':' . $envHash;
+    $storedCfg    = is_file($stampPath) ? trim((string) @file_get_contents($stampPath)) : null;
+
+    if ($storedCfg !== $expectedCfg) {
+        @unlink($configCache);
+        if (is_dir(dirname($stampPath))) {
+            @file_put_contents($stampPath, $expectedCfg);
+        }
+    }
+}
+
 return $app;

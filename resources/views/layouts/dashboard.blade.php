@@ -118,7 +118,9 @@
                     [
                         'label' => 'Wallet Withdraw',
                         'icon' => 'fa-wallet',
-                        'url' => route('admin.withdraw.index'),
+                        'url' => \Illuminate\Support\Facades\Route::has('admin.withdraw.index')
+                            ? route('admin.withdraw.index')
+                            : url('/admin/withdraw'),
                         'active' => request()->routeIs('admin.withdraw.*'),
                     ],
                 ],
