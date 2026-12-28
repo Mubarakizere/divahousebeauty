@@ -143,8 +143,8 @@ class SEOHelper
     public static function homeMeta()
     {
         return [
-            'title' => 'Diva House Beauty - East Africa\'s #1 Online Cosmetics & Beauty Store | Authentic Products, Fast Kigali Delivery',
-            'description' => 'East Africa\'s Premier Online Cosmetics & Beauty E-commerce Store | 100% Authentic Products | Fast Kigali Delivery | MTN & Airtel Money | Trusted by 1000s | Makeup, Skincare, Fashion & More',
+            'title' => 'Diva House Beauty — Cosmetics, Skincare, Salon Booking & Beauty Academy | East Africa',
+            'description' => 'Shop authentic cosmetics, skincare, makeup, haircare & fragrances at Diva House Beauty. Book salon services on Ihuriro or train at Diva House Beauty Academy.',
             'keywords' => implode(', ', [
                 'cosmetics East Africa',
                 'beauty products Kigali',
@@ -152,26 +152,19 @@ class SEOHelper
                 'buy makeup East Africa',
                 'skincare products Kigali',
                 'beauty store East Africa',
-                'online cosmetics store East Africa',
-                'East Africa cosmetics e-commerce',
-                'beauty products online shopping East Africa',
-                'authentic cosmetics Kigali',
-                'makeup store East Africa',
-                'fashion East Africa',
-                'beauty shop Kigali',
                 'Diva House Beauty',
-                'cosmetic shopping East Africa',
-                'East Africa beauty e-commerce',
-                'best cosmetics store East Africa',
-                'online beauty store Kigali',
-                'genuine beauty products East Africa',
+                'Diva House Ihuriro booking',
+                'Diva House Beauty Academy',
+                'beauty training Kigali',
+                'salon booking Kigali',
+                'authentic cosmetics Kigali',
                 'MTN Mobile Money cosmetics',
                 'Airtel Money beauty products'
             ]),
             'canonical' => route('home'),
             'og' => [
-                'title' => 'Diva House Beauty - East Africa\'s #1 Cosmetics & Beauty E-commerce Store',
-                'description' => 'Shop authentic cosmetics & beauty products in East Africa. Fast Kigali delivery, trusted brands, MTN & Airtel Money payment.',
+                'title' => 'Diva House Beauty — Cosmetics Store, Salon Booking & Beauty Academy',
+                'description' => 'Shop authentic beauty & skincare in East Africa, book salon sessions on Ihuriro, and enroll at Diva House Beauty Academy.',
                 'url' => route('home'),
                 'type' => 'website',
                 'image' => asset('assets/images/og-image.jpg'),
@@ -193,8 +186,8 @@ class SEOHelper
                 'alternateName' => 'Diva House',
                 'url' => url('/'),
                 'logo' => asset('assets/images/logo.png'),
-                'description' => 'East Africa\'s leading online cosmetics and beauty products e-commerce store. Authentic products, fast Kigali delivery, trusted quality.',
-                'slogan' => 'East Africa\'s #1 Cosmetics & Beauty E-commerce Store',
+                'description' => 'East Africa\'s leading online cosmetics and beauty store, salon booking platform (Ihuriro), and professional beauty academy.',
+                'slogan' => 'East Africa\'s #1 Cosmetics, Beauty Booking & Academy Destination',
                 'address' => [
                     '@type' => 'PostalAddress',
                     'addressCountry' => 'RW',
@@ -213,9 +206,20 @@ class SEOHelper
                 'priceRange' => 'RWF',
                 'paymentAccepted' => ['MTN Mobile Money', 'Airtel Money', 'Cash on Delivery'],
                 'sameAs' => [
-                    // Add social media URLs when available
-                    // 'https://www.facebook.com/divahousebeauty',
-                    // 'https://www.instagram.com/divahousebeauty',
+                    'https://ihuriro.divahousebeauty.com/',
+                    'https://academy.divahousebeauty.com/',
+                ],
+                'subOrganization' => [
+                    [
+                        '@type' => 'BeautySalon',
+                        'name' => 'Diva House Ihuriro Booking',
+                        'url' => 'https://ihuriro.divahousebeauty.com/',
+                    ],
+                    [
+                        '@type' => 'EducationalOrganization',
+                        'name' => 'Diva House Beauty Academy',
+                        'url' => 'https://academy.divahousebeauty.com/',
+                    ],
                 ],
             ],
             [

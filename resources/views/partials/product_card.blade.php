@@ -21,8 +21,9 @@
     <div class="relative aspect-[4/5] bg-[#F9FAFB] overflow-hidden">
         <a href="{{ route('product', $product->slug) }}" class="block w-full h-full">
             @if($firstImage)
-                <img src="{{ asset('storage/' . $firstImage) }}" 
+                <img src="{{ $product->first_image_url }}"
                      alt="{{ $product->name }}"
+                     loading="lazy"
                      class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out">
             @else
                 <div class="w-full h-full flex items-center justify-center text-slate-300">

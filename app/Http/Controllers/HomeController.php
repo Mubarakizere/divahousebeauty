@@ -37,118 +37,151 @@ class HomeController extends Controller
 }
 
 
-    // Load home page with categories, products, promotions, and cart data
+    // Load home page with categories, showcase tiles, banners, and curated collections
     public function index()
-{
-    $categories = Category::with('brands')->get();
-    $products   = Product::with('category')->get();
-    $promotions = Promotion::with('product')->get();
+    {
+        $categories = Category::with(['brands.children'])
+            ->withCount('products')
+            ->orderByDesc('products_count')
+            ->orderBy('name')
+            ->get();
 
-    // --- Fetch Active Banners for all positions ---
-    $heroBanners = \App\Models\Banner::active()
-        ->position('hero_main')
-        ->ordered()
-        ->get();
-    
-    $heroSideBanners = \App\Models\Banner::active()
-        ->position('hero_side')
-        ->ordered()
-        ->get();
-    
-    $categoryTopBanners = \App\Models\Banner::active()
-        ->position('category_top')
-        ->ordered()
-        ->get();
-    
-    $midPageBanners = \App\Models\Banner::active()
-        ->position('mid_page')
-        ->ordered()
-        ->get();
-    
-    $footerAboveBanners = \App\Models\Banner::active()
-        ->position('footer_above')
-        ->ordered()
-        ->get();
+        // Single batch lookup for representative category product thumbnails (no N+1)
+        $categoryProductSamples = Product::whereIn('category_id', $categories->pluck('id'))
+            ->latest()
+            ->get(['id', 'category_id', 'name', 'slug', 'images'])
+            ->groupBy('category_id');
 
-    // --- Featured Products: Best Sellers (by review count/rating) ---
-    $bestSellers = Product::with(['category', 'reviews'])
-        ->withCount('reviews')
-        ->orderBy('reviews_count', 'desc')
-        ->limit(8)
-        ->get();
+        $showcaseTiles = collect();
 
-    // --- New Arrivals ---
-    $newArrivals = Product::with('category')
-        ->latest()
-        ->limit(8)
-        ->get();
+        foreach ($categories as $cat) {
+            $samples = $categoryProductSamples->get($cat->id, collect());
+            $chosen = $samples->first(fn ($p) => !empty($p->imagesArray())) ?? $samples->first();
 
-    // --- On Sale Products (with promotions) ---
-    $onSale = Product::with(['category', 'promotion'])
-        ->whereHas('promotion', function($q) {
-            $q->where('end_time', '>=', now());
-        })
-        ->limit(8)
-        ->get();
+            $showcaseTiles->push([
+                'title' => $cat->name,
+                'meta' => $cat->products_count > 0 ? $cat->products_count . ' items' : 'Explore',
+                'url' => route('category.show', $cat->slug),
+                'image' => $chosen ? $chosen->first_image_url : asset(\App\Models\Product::DEFAULT_IMAGE),
+                'is_brand' => false,
+            ]);
+        }
 
-    // --- 1) newest product per brand (ALL brands) ---
-    $brandLatestAll = Brand::with([
-            'category',
-            'latestProduct' => fn ($q) => $q->with('category') // allow any category
-        ])
-        ->has('latestProduct')
-        ->get()
-        ->sortByDesc(fn ($b) => optional($b->latestProduct)->created_at)
-        ->values()
-        ->take(12);
+        // Fill remaining SHEIN-style showcase slots with top featured brands that have products
+        $featuredBrands = Brand::with(['latestProduct'])
+            ->withCount('products')
+            ->has('latestProduct')
+            ->orderByDesc('products_count')
+            ->take(16)
+            ->get();
 
-    // --- 2) newest product per brand (ONLY category 5) ---
-    $brandLatest5 = Brand::with([
-            'category',
-            'latestProduct' => fn ($q) => $q->with('category')->where('category_id', 5)
-        ])
-        ->where('category_id', 5)
-        ->has('latestProduct')
-        ->get()
-        ->sortByDesc(fn ($b) => optional($b->latestProduct)->created_at)
-        ->values()
-        ->take(12);
+        foreach ($featuredBrands as $brand) {
+            if ($showcaseTiles->count() >= 24) {
+                break;
+            }
+            $latest = $brand->latestProduct;
+            $showcaseTiles->push([
+                'title' => $brand->name,
+                'meta' => $brand->products_count . ' items',
+                'url' => route('brand.show', $brand->slug),
+                'image' => $latest ? $latest->first_image_url : asset(\App\Models\Product::DEFAULT_IMAGE),
+                'is_brand' => true,
+            ]);
+        }
 
-    // --- 3) newest product per brand (ONLY category 15) ---
-    $brandLatest15 = Brand::with([
-            'category',
-            'latestProduct' => fn ($q) => $q->with('category')->where('category_id', 15)
-        ])
-        ->where('category_id', 15)
-        ->has('latestProduct')
-        ->get()
-        ->sortByDesc(fn ($b) => optional($b->latestProduct)->created_at)
-        ->values()
-        ->take(12);
+        // Active banners by slot
+        $heroBanners = \App\Models\Banner::active()->position('hero_main')->ordered()->get();
+        $heroSideBanners = \App\Models\Banner::active()->position('hero_side')->ordered()->get();
+        $categoryTopBanners = \App\Models\Banner::active()->position('category_top')->ordered()->get();
+        $midPageBanners = \App\Models\Banner::active()->position('mid_page')->ordered()->get();
+        $footerAboveBanners = \App\Models\Banner::active()->position('footer_above')->ordered()->get();
 
-    $cat5  = Category::find(5);
-    $cat15 = Category::find(15);
+        // Featured curated sections
+        $bestSellers = Product::with(['category', 'promotion'])
+            ->withCount('reviews')
+            ->orderByDesc('reviews_count')
+            ->limit(8)
+            ->get();
 
-    // cart data
-    $count = 0; $cartItems = collect();
-    if (Auth::check()) {
-        $user = auth()->user();
-        $count = Cart::where('users_id', $user->id)->count();
-        $cartItems = Cart::where('users_id', $user->id)->with('product')->get();
+        $newArrivals = Product::with(['category', 'promotion'])
+            ->latest()
+            ->limit(8)
+            ->get();
+
+        $onSale = Product::with(['category', 'promotion'])
+            ->whereHas('promotion', function ($q) {
+                $q->where('end_time', '>=', now());
+            })
+            ->limit(8)
+            ->get();
+
+        // Newest product per brand (All + top curated groups)
+        $brandLatestAll = Brand::with([
+                'category',
+                'latestProduct' => fn ($q) => $q->with('category'),
+            ])
+            ->has('latestProduct')
+            ->get()
+            ->sortByDesc(fn ($b) => optional($b->latestProduct)->created_at)
+            ->values()
+            ->take(12);
+
+        $brandLatest5 = Brand::with([
+                'category',
+                'latestProduct' => fn ($q) => $q->with('category')->where('category_id', 5),
+            ])
+            ->where('category_id', 5)
+            ->has('latestProduct')
+            ->get()
+            ->sortByDesc(fn ($b) => optional($b->latestProduct)->created_at)
+            ->values()
+            ->take(12);
+
+        $brandLatest15 = Brand::with([
+                'category',
+                'latestProduct' => fn ($q) => $q->with('category')->where('category_id', 15),
+            ])
+            ->where('category_id', 15)
+            ->has('latestProduct')
+            ->get()
+            ->sortByDesc(fn ($b) => optional($b->latestProduct)->created_at)
+            ->values()
+            ->take(12);
+
+        $cat5 = $categories->firstWhere('id', 5);
+        $cat15 = $categories->firstWhere('id', 15);
+
+        $count = 0;
+        $cartItems = collect();
+        if (Auth::check()) {
+            $user = auth()->user();
+            $count = Cart::where('users_id', $user->id)->count();
+            $cartItems = Cart::where('users_id', $user->id)->with('product')->get();
+        }
+
+        $seo = \App\Helpers\SEOHelper::homeMeta();
+
+        return view('home', compact(
+            'categories',
+            'showcaseTiles',
+            'count',
+            'cartItems',
+            'heroBanners',
+            'heroSideBanners',
+            'categoryTopBanners',
+            'midPageBanners',
+            'footerAboveBanners',
+            'bestSellers',
+            'newArrivals',
+            'onSale',
+            'brandLatestAll',
+            'brandLatest5',
+            'brandLatest15',
+            'cat5',
+            'cat15',
+            'seo'
+        ));
     }
-
-    // SEO Meta Tags for homepage
-    $seo = \App\Helpers\SEOHelper::homeMeta();
-
-    return view('home', compact(
-        'categories', 'products', 'promotions',
-        'count', 'cartItems',
-        'heroBanners', 'heroSideBanners', 'categoryTopBanners', 'midPageBanners', 'footerAboveBanners',
-        'bestSellers', 'newArrivals', 'onSale',
-        'brandLatestAll', 'brandLatest5', 'brandLatest15',
-        'cat5', 'cat15', 'seo'
-    ));
-}
     // Show login page
     public function login()
     {
