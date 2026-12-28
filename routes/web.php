@@ -358,10 +358,15 @@ Route::middleware(['auth', 'admin'])
 
         // Admin Orders Routes (names admin.orders.*)
         Route::get('/orders', [AdminOrderController::class, 'index'])->name('admin.orders.index');
+        Route::get('/orders/export', [AdminOrderController::class, 'exportCsv'])->name('admin.orders.export');
+        Route::post('/orders/bulk', [AdminOrderController::class, 'bulkAction'])->name('admin.orders.bulk');
         Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->name('admin.orders.show');
+        Route::get('/orders/{order}/invoice', [AdminOrderController::class, 'invoice'])->name('admin.orders.invoice');
         Route::put('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('admin.orders.updateStatus');
         Route::put('/orders/{order}/mark-paid', [AdminOrderController::class, 'markPaid'])->name('admin.orders.markPaid');
         Route::put('/orders/{order}/shipping', [AdminOrderController::class, 'updateShippingCost'])->name('admin.orders.updateShipping');
+        Route::put('/orders/{order}/shipping-paid', [AdminOrderController::class, 'markShippingPaid'])->name('admin.orders.markShippingPaid');
+        Route::post('/orders/{order}/notes', [AdminOrderController::class, 'addNote'])->name('admin.orders.addNote');
         Route::delete('/orders/{order}', [AdminOrderController::class, 'destroy'])->name('admin.orders.destroy');
 
         // Admin Dashboard API & Analytics Routes (for admin panel charts & command bar)
