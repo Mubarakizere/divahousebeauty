@@ -102,22 +102,21 @@
                  alt="{{ $banner->title ?: $banner->name }}"
                  @if($index === 0) fetchpriority="high" @else loading="lazy" @endif
                  class="w-full h-full object-cover">
-            <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-black/25 to-black/15"></div>
+            <div class="absolute inset-0 bg-black/30"></div>
 
             @if($banner->title || $banner->subtitle || $banner->link_text)
               <div class="absolute inset-0 flex items-center justify-center text-center px-6">
                 <div class="max-w-3xl">
                   @if($banner->subtitle)
-                    <p class="text-[var(--gold)] text-xs sm:text-sm uppercase tracking-[0.22em] mb-3 font-semibold">{{ $banner->subtitle }}</p>
+                    <p class="text-white/90 text-xs sm:text-sm uppercase tracking-[0.2em] mb-3 font-medium">{{ $banner->subtitle }}</p>
                   @endif
                   @if($banner->title)
                     <h2 class="text-3xl sm:text-5xl lg:text-6xl text-white mb-6 font-serif leading-tight">{{ $banner->title }}</h2>
                   @endif
                   @if($banner->link_text)
                     <a href="{{ $banner->link ?? route('category') }}" target="{{ $banner->target ?? '_self' }}"
-                       class="inline-flex items-center gap-2 border border-[var(--gold)] bg-[var(--black)]/70 hover:bg-[var(--gold)] text-white hover:text-[var(--black)] px-7 py-3 text-xs font-semibold uppercase tracking-widest transition-colors duration-300">
-                      <span>{{ $banner->link_text }}</span>
-                      <i class="la la-arrow-right"></i>
+                       class="inline-block border border-white text-white hover:bg-white hover:text-[var(--black)] px-7 py-3 text-xs font-semibold uppercase tracking-widest transition-colors duration-300">
+                      {{ $banner->link_text }}
                     </a>
                   @endif
                 </div>
@@ -147,13 +146,10 @@
       </section>
     @endif
 
-    {{-- 2. SHEIN-STYLE SHOP BY CATEGORY & COLLECTIONS (What We Sell in Diva Colors) --}}
+    {{-- 2. SINGLE-LINE CATEGORY & COLLECTION CAROUSEL (Left/Right Scroll) --}}
     @if(isset($showcaseTiles) && $showcaseTiles->isNotEmpty())
-      @php
-        $useTwoRows = $showcaseTiles->count() > 8;
-      @endphp
       <section aria-labelledby="shop-categories-heading"
-               class="py-10 sm:py-12 bg-white border-b border-slate-100"
+               class="py-8 sm:py-10 bg-white border-b border-slate-100"
                x-data="{
                  el: null,
                  atStart: true,
@@ -169,146 +165,115 @@
                  },
                  slide(dir) {
                    if (!this.el) return;
-                   const step = Math.max(280, this.el.clientWidth * 0.78);
+                   const step = Math.max(260, this.el.clientWidth * 0.72);
                    this.el.scrollBy({ left: dir * step, behavior: 'smooth' });
                  }
                }"
                @resize.window="sync()">
         <div class="mx-auto max-w-7xl px-3 sm:px-4">
-          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
-            <div>
-              <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--gold)] mb-1">Diva House Beauty Collections</p>
-              <h1 id="shop-categories-heading" class="text-2xl sm:text-3xl font-serif font-bold text-[var(--black)] tracking-tight">
-                Shop Cosmetics, Skincare &amp; Beauty Essentials
-              </h1>
-            </div>
-            <div class="flex items-center gap-3">
-              <a href="{{ route('category') }}" class="text-xs sm:text-sm font-semibold text-[var(--gold)] hover:underline whitespace-nowrap">
-                View All Products <i class="la la-arrow-right"></i>
-              </a>
-            </div>
+          <div class="flex items-center justify-between gap-4 mb-5">
+            <h1 id="shop-categories-heading" class="text-xl sm:text-2xl font-serif font-bold text-[var(--black)]">
+              Shop by Category
+            </h1>
+            <a href="{{ route('category') }}" class="text-xs sm:text-sm font-medium text-[var(--gold)] hover:underline whitespace-nowrap">
+              View All <i class="la la-arrow-right"></i>
+            </a>
           </div>
 
           <div class="relative">
-            {{-- Left Carousel Arrow --}}
+            {{-- Left Arrow --}}
             <button type="button"
                     @click="slide(-1)"
-                    x-show="!atStart"
-                    x-cloak
-                    aria-label="Previous categories"
-                    class="hidden md:flex items-center justify-center w-9 h-9 rounded-full bg-white border border-slate-200 shadow-md text-[var(--black)] hover:border-[var(--gold)] hover:text-[var(--gold)] transition-colors absolute -left-3 top-1/2 -translate-y-1/2 z-20">
-              <i class="la la-angle-left text-lg"></i>
+                    :disabled="atStart"
+                    aria-label="Scroll categories left"
+                    class="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white border border-slate-200 shadow-md text-[var(--black)] hover:border-[var(--gold)] hover:text-[var(--gold)] disabled:opacity-35 disabled:cursor-not-allowed transition-all absolute left-0 sm:-left-3 top-[40%] -translate-y-1/2 z-20">
+              <i class="la la-angle-left text-base sm:text-lg"></i>
             </button>
 
-            {{-- SHEIN-style Squircle Tile Grid / Scroll Track --}}
+            {{-- Single Horizontal Row --}}
             <div x-ref="catTrack"
                  @scroll.passive="sync()"
-                 class="overflow-x-auto no-scrollbar scroll-smooth">
-              <div class="grid grid-flow-col {{ $useTwoRows ? 'grid-rows-2' : 'grid-rows-1' }} auto-cols-[calc((100%-24px)/3.2)] sm:auto-cols-[calc((100%-48px)/5.2)] lg:auto-cols-[calc((100%-112px)/8)] gap-x-3 gap-y-5 sm:gap-x-4 sm:gap-y-6 py-1">
+                 class="overflow-x-auto no-scrollbar scroll-smooth snap-x">
+              <div class="flex flex-nowrap items-start gap-3 sm:gap-5 px-2 sm:px-1 py-1 min-w-max">
                 @foreach($showcaseTiles as $tile)
                   <a href="{{ $tile['url'] }}"
-                     class="group flex flex-col items-center text-center focus:outline-none">
-                    <div class="w-full aspect-square rounded-[24px] bg-[#F7F5F0] border border-stone-200/80 group-hover:border-[var(--gold)] group-hover:shadow-md overflow-hidden p-2 transition-all duration-300 flex items-center justify-center">
+                     class="group snap-start w-24 sm:w-28 md:w-32 shrink-0 flex flex-col items-center text-center">
+                    <div class="w-full aspect-square rounded-2xl bg-[#F7F5F0] border border-stone-200/80 group-hover:border-[var(--gold)] overflow-hidden p-1.5 transition-colors duration-200">
                       <img src="{{ $tile['image'] }}"
-                           alt="{{ $tile['title'] }} at Diva House Beauty"
+                           alt="{{ $tile['title'] }}"
                            loading="lazy"
-                           class="w-full h-full object-cover rounded-[18px] transition-transform duration-500 group-hover:scale-105">
+                           class="w-full h-full object-cover rounded-xl transition-transform duration-500 group-hover:scale-105">
                     </div>
-                    <span class="mt-2 text-xs sm:text-[13px] font-medium text-[var(--black)] group-hover:text-[var(--gold)] transition-colors line-clamp-2 leading-snug px-1">
+                    <span class="mt-2 text-xs sm:text-[13px] font-medium text-[var(--black)] group-hover:text-[var(--gold)] transition-colors line-clamp-2 leading-snug">
                       {{ $tile['title'] }}
-                    </span>
-                    <span class="mt-0.5 text-[10px] text-slate-400">
-                      {{ $tile['meta'] }}
                     </span>
                   </a>
                 @endforeach
               </div>
             </div>
 
-            {{-- Right Carousel Arrow --}}
+            {{-- Right Arrow --}}
             <button type="button"
                     @click="slide(1)"
-                    x-show="!atEnd"
-                    x-cloak
-                    aria-label="Next categories"
-                    class="hidden md:flex items-center justify-center w-9 h-9 rounded-full bg-white border border-slate-200 shadow-md text-[var(--black)] hover:border-[var(--gold)] hover:text-[var(--gold)] transition-colors absolute -right-3 top-1/2 -translate-y-1/2 z-20">
-              <i class="la la-angle-right text-lg"></i>
+                    :disabled="atEnd"
+                    aria-label="Scroll categories right"
+                    class="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white border border-slate-200 shadow-md text-[var(--black)] hover:border-[var(--gold)] hover:text-[var(--gold)] disabled:opacity-35 disabled:cursor-not-allowed transition-all absolute right-0 sm:-right-3 top-[40%] -translate-y-1/2 z-20">
+              <i class="la la-angle-right text-base sm:text-lg"></i>
             </button>
           </div>
         </div>
       </section>
     @else
-      <section class="py-10 bg-white border-b border-slate-100">
-        <div class="mx-auto max-w-7xl px-3 sm:px-4 text-center">
-          <h1 class="text-2xl sm:text-4xl font-serif font-bold text-[var(--black)]">
-            Shop Authentic Cosmetics, Skincare &amp; Beauty in East Africa
-          </h1>
+      <section class="py-8 bg-white border-b border-slate-100">
+        <div class="mx-auto max-w-7xl px-3 sm:px-4">
+          <h1 class="text-2xl sm:text-3xl font-serif font-bold text-[var(--black)]">Diva House Beauty</h1>
         </div>
       </section>
     @endif
 
-    {{-- 3. DIVA HOUSE ECOSYSTEM PROMOTION (Ihuriro Booking & Beauty Academy) --}}
-    <section aria-labelledby="ecosystem-heading" class="py-10 sm:py-12 bg-[#fafafa] border-b border-slate-100">
+    {{-- 3. EDITORIAL SPLIT PROMOTION FOR IHURIRO & ACADEMY --}}
+    <section aria-label="Diva House Salon Booking and Academy" class="py-8 sm:py-10 bg-[#fafafa] border-b border-slate-200/70">
       <div class="mx-auto max-w-7xl px-3 sm:px-4">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
-          <div>
-            <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--gold)]">Complete Beauty Destination</p>
-            <h2 id="ecosystem-heading" class="text-xl sm:text-2xl font-serif font-bold text-[var(--black)] mt-0.5">
-              Book Salon Services &amp; Train With Us
-            </h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 border border-slate-200 bg-white divide-y md:divide-y-0 md:divide-x divide-slate-200">
+          {{-- Ihuriro Salon Booking --}}
+          <div class="p-6 sm:p-9 flex flex-col justify-between bg-[#F9F7F3]">
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--gold)] mb-2">Salon Appointments</p>
+              <h2 class="text-2xl sm:text-3xl font-serif text-[var(--black)] mb-2">Ihuriro Studio Booking</h2>
+              <p class="text-sm text-slate-600 leading-relaxed max-w-md">
+                Book makeup, lashes, nails, hair styling, and facial treatments in Kigali directly on <span class="font-medium text-[var(--black)]">ihuriro.divahousebeauty.com</span>.
+              </p>
+            </div>
+            <div class="mt-6">
+              <a href="https://ihuriro.divahousebeauty.com/"
+                 target="_blank"
+                 rel="noopener"
+                 class="inline-flex items-center gap-2 px-6 py-2.5 bg-[var(--black)] text-white hover:bg-[var(--gold)] text-xs font-semibold uppercase tracking-widest transition-colors">
+                <span>Book on Ihuriro</span>
+                <i class="la la-arrow-right"></i>
+              </a>
+            </div>
           </div>
-        </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {{-- Ihuriro Salon Booking Card --}}
-          <a href="https://ihuriro.divahousebeauty.com/"
-             target="_blank"
-             rel="noopener"
-             class="group relative overflow-hidden rounded-2xl bg-[var(--black)] text-white p-6 sm:p-8 flex flex-col justify-between border border-slate-800 hover:border-[var(--gold)] transition-all duration-300 shadow-sm">
+          {{-- Diva House Academy --}}
+          <div class="p-6 sm:p-9 flex flex-col justify-between bg-white">
             <div>
-              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-[var(--gold)]/40 text-[var(--gold)] text-[11px] font-semibold uppercase tracking-wider mb-4">
-                <i class="la la-calendar-check text-sm"></i>
-                <span>ihuriro.divahousebeauty.com</span>
-              </div>
-              <h3 class="text-2xl sm:text-3xl font-serif font-bold text-white mb-2.5 group-hover:text-[var(--gold)] transition-colors">
-                Ihuriro Salon &amp; Studio Booking
-              </h3>
-              <p class="text-sm text-white/75 leading-relaxed max-w-lg">
-                Book makeup artistry, lash extensions, nails, skincare facials, and hair styling appointments in Kigali in just a few clicks.
+              <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--gold)] mb-2">Beauty Education</p>
+              <h2 class="text-2xl sm:text-3xl font-serif text-[var(--black)] mb-2">Diva House Beauty Academy</h2>
+              <p class="text-sm text-slate-600 leading-relaxed max-w-md">
+                Master makeup artistry, lash extensions, and beauty skills with hands-on classes at <span class="font-medium text-[var(--black)]">academy.divahousebeauty.com</span>.
               </p>
             </div>
-            <div class="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[var(--gold)]">
-              <span>Book Your Appointment</span>
-              <span class="inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-                Visit Ihuriro <i class="la la-arrow-right text-base"></i>
-              </span>
+            <div class="mt-6">
+              <a href="https://academy.divahousebeauty.com/"
+                 target="_blank"
+                 rel="noopener"
+                 class="inline-flex items-center gap-2 px-6 py-2.5 border border-[var(--black)] text-[var(--black)] hover:bg-[var(--black)] hover:text-white text-xs font-semibold uppercase tracking-widest transition-colors">
+                <span>Visit Academy</span>
+                <i class="la la-arrow-right"></i>
+              </a>
             </div>
-          </a>
-
-          {{-- Diva House Academy Card --}}
-          <a href="https://academy.divahousebeauty.com/"
-             target="_blank"
-             rel="noopener"
-             class="group relative overflow-hidden rounded-2xl bg-[#F7F5F0] text-[var(--black)] p-6 sm:p-8 flex flex-col justify-between border border-[var(--gold)]/40 hover:border-[var(--black)] transition-all duration-300 shadow-sm">
-            <div>
-              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[var(--gold)]/50 text-[#8B6B2E] text-[11px] font-semibold uppercase tracking-wider mb-4">
-                <i class="la la-graduation-cap text-sm"></i>
-                <span>academy.divahousebeauty.com</span>
-              </div>
-              <h3 class="text-2xl sm:text-3xl font-serif font-bold text-[var(--black)] mb-2.5 group-hover:text-[#8B6B2E] transition-colors">
-                Diva House Beauty Academy
-              </h3>
-              <p class="text-sm text-slate-600 leading-relaxed max-w-lg">
-                Launch your career with hands-on certified courses in makeup, lash artistry, brow design, hair care, and beauty business mastery.
-              </p>
-            </div>
-            <div class="mt-6 pt-4 border-t border-[var(--gold)]/25 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[var(--black)] group-hover:text-[#8B6B2E]">
-              <span>Explore Courses &amp; Admissions</span>
-              <span class="inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-                Visit Academy <i class="la la-arrow-right text-base"></i>
-              </span>
-            </div>
-          </a>
+          </div>
         </div>
       </div>
     </section>
@@ -321,7 +286,7 @@
             @foreach($heroSideBanners as $banner)
               <a href="{{ $banner->link ?? route('category') }}" target="{{ $banner->target ?? '_self' }}"
                  class="group block overflow-hidden">
-                <div class="aspect-[4/3] overflow-hidden rounded-xl bg-slate-100">
+                <div class="aspect-[4/3] overflow-hidden bg-slate-100">
                   <img src="{{ $banner->image_url }}" alt="{{ $banner->title ?: $banner->name }}" loading="lazy"
                        class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105">
                 </div>
@@ -346,7 +311,7 @@
         <div class="mx-auto max-w-7xl px-3 sm:px-4 space-y-6">
           @foreach($categoryTopBanners as $banner)
             <a href="{{ $banner->link ?? route('category') }}" target="{{ $banner->target ?? '_self' }}"
-               class="group grid grid-cols-1 md:grid-cols-2 rounded-2xl overflow-hidden bg-[#F7F5F0] border border-stone-200/70 items-center">
+               class="group grid grid-cols-1 md:grid-cols-2 bg-[#F9FAFB] border border-slate-200 items-center">
               <div class="p-8 md:p-12 order-2 md:order-1 text-center md:text-left">
                 @if($banner->subtitle)
                   <p class="text-xs font-semibold uppercase tracking-wider text-[var(--gold)] mb-2">{{ $banner->subtitle }}</p>
@@ -375,10 +340,7 @@
       <section aria-labelledby="new-arrivals-heading" class="py-12 bg-white border-t border-slate-100">
         <div class="mx-auto max-w-7xl px-3 sm:px-4">
           <div class="flex items-end justify-between gap-3 mb-6">
-            <div>
-              <h2 id="new-arrivals-heading" class="text-2xl sm:text-3xl font-bold text-[var(--black)]">New Arrivals</h2>
-              <p class="text-xs sm:text-sm text-slate-500 mt-1">Freshly curated beauty &amp; cosmetic drops</p>
-            </div>
+            <h2 id="new-arrivals-heading" class="text-2xl sm:text-3xl font-bold text-[var(--black)]">New Arrivals</h2>
             <a href="{{ route('category', ['sort' => 'latest']) }}" class="text-[var(--gold)] hover:underline text-xs sm:text-sm font-semibold">
               View All <i class="la la-arrow-right"></i>
             </a>
@@ -398,12 +360,9 @@
       <section aria-labelledby="on-sale-heading" class="py-12 bg-[#fafafa] border-t border-slate-100">
         <div class="mx-auto max-w-7xl px-3 sm:px-4">
           <div class="flex items-end justify-between gap-3 mb-6">
-            <div>
-              <h2 id="on-sale-heading" class="text-2xl sm:text-3xl font-bold text-[var(--black)]">Limited-Time Deals</h2>
-              <p class="text-xs sm:text-sm text-slate-500 mt-1">Special promotional savings on top favorites</p>
-            </div>
+            <h2 id="on-sale-heading" class="text-2xl sm:text-3xl font-bold text-[var(--black)]">On Sale</h2>
             <a href="{{ route('deals') }}" class="text-[var(--gold)] hover:underline text-xs sm:text-sm font-semibold">
-              View Deals <i class="la la-arrow-right"></i>
+              View All <i class="la la-arrow-right"></i>
             </a>
           </div>
 
@@ -416,17 +375,14 @@
       </section>
     @endif
 
-    {{-- 8. MOST LOVED (BEST SELLERS) --}}
+    {{-- 8. BEST SELLERS --}}
     @if(isset($bestSellers) && $bestSellers->count() > 0)
       <section aria-labelledby="best-sellers-heading" class="py-12 bg-white border-t border-slate-100">
         <div class="mx-auto max-w-7xl px-3 sm:px-4">
           <div class="flex items-end justify-between gap-3 mb-6">
-            <div>
-              <h2 id="best-sellers-heading" class="text-2xl sm:text-3xl font-bold text-[var(--black)]">Customer Favorites</h2>
-              <p class="text-xs sm:text-sm text-slate-500 mt-1">Most reviewed and loved across East Africa</p>
-            </div>
+            <h2 id="best-sellers-heading" class="text-2xl sm:text-3xl font-bold text-[var(--black)]">Best Sellers</h2>
             <a href="{{ route('category') }}" class="text-[var(--gold)] hover:underline text-xs sm:text-sm font-semibold">
-              Shop Catalog <i class="la la-arrow-right"></i>
+              View All <i class="la la-arrow-right"></i>
             </a>
           </div>
 
@@ -446,11 +402,11 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             @foreach($midPageBanners as $banner)
               <a href="{{ $banner->link ?? route('category') }}" target="{{ $banner->target ?? '_self' }}"
-                 class="group relative block aspect-[4/3] rounded-2xl overflow-hidden bg-white border border-slate-200">
+                 class="group relative block aspect-[4/3] overflow-hidden bg-white border border-slate-200">
                 <img src="{{ $banner->image_url }}" alt="{{ $banner->title ?: $banner->name }}" loading="lazy"
                      class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105">
                 <div class="absolute inset-0 flex items-center justify-center p-6 bg-black/15">
-                  <div class="bg-white/95 backdrop-blur-sm px-7 py-5 text-center max-w-xs rounded-xl shadow-sm">
+                  <div class="bg-white/95 px-7 py-5 text-center max-w-xs shadow-sm">
                     @if($banner->subtitle)
                       <p class="text-[11px] uppercase tracking-widest text-slate-500 mb-1">{{ $banner->subtitle }}</p>
                     @endif
@@ -471,7 +427,7 @@
       </section>
     @endif
 
-    {{-- 10. CURATED BRAND HIGHLIGHTS --}}
+    {{-- 10. BRAND HIGHLIGHTS --}}
     @if(isset($brandLatestAll) && $brandLatestAll->isNotEmpty())
       @include('partials.brand_slider', [
         'title' => 'Trending Brands',
@@ -482,34 +438,31 @@
 
     @if(isset($cat5) && $cat5 && isset($brandLatest5) && $brandLatest5->isNotEmpty())
       @include('partials.brand_slider', [
-        'title' => $cat5->name . ' Highlights',
-        'subtitle' => 'Fresh uploads in ' . $cat5->name,
+        'title' => $cat5->name . ' Latest',
+        'subtitle' => 'Fresh uploads',
         'collection' => $brandLatest5,
       ])
     @endif
 
     @if(isset($cat15) && $cat15 && isset($brandLatest15) && $brandLatest15->isNotEmpty())
       @include('partials.brand_slider', [
-        'title' => $cat15->name . ' Highlights',
-        'subtitle' => 'Fresh uploads in ' . $cat15->name,
+        'title' => $cat15->name . ' Latest',
+        'subtitle' => 'Fresh uploads',
         'collection' => $brandLatest15,
       ])
     @endif
 
-    {{-- 11. THE DIVA PROMISE --}}
-    @include('partials.whyus')
-
-    {{-- 12. ABOVE FOOTER BANNER --}}
+    {{-- 11. ABOVE FOOTER BANNER --}}
     @if(isset($footerAboveBanners) && $footerAboveBanners->count() > 0)
       <section aria-label="Bottom Campaign Banner" class="py-12 bg-white">
         <div class="mx-auto max-w-7xl px-3 sm:px-4 space-y-6">
           @foreach($footerAboveBanners as $banner)
             <a href="{{ $banner->link ?? route('category') }}" target="{{ $banner->target ?? '_self' }}"
-               class="group relative block w-full overflow-hidden rounded-2xl bg-slate-100 h-[360px] md:h-[440px]">
+               class="group relative block w-full overflow-hidden bg-slate-100 h-[360px] md:h-[440px]">
               <img src="{{ $banner->image_url }}" alt="{{ $banner->title ?: $banner->name }}" loading="lazy"
                    class="w-full h-full object-cover">
               <div class="absolute inset-0 bg-black/25 flex items-center justify-center p-4">
-                <div class="bg-white/95 p-7 md:p-10 text-center max-w-xl rounded-xl shadow-xl">
+                <div class="bg-white/95 p-7 md:p-10 text-center max-w-xl shadow-xl">
                   @if($banner->title)
                     <h2 class="text-2xl md:text-4xl font-serif text-[var(--black)] mb-3">{{ $banner->title }}</h2>
                   @endif
